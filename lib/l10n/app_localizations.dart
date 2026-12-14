@@ -4029,7 +4029,7 @@ abstract class AppLocalizations {
   /// No description provided for @callRecordingSaveInfo.
   ///
   /// In en, this message translates to:
-  /// **'Recordings are stored privately inside the app and can be played or shared from call history.'**
+  /// **'View and play saved recordings from Call recordings or inside Call history.'**
   String get callRecordingSaveInfo;
 
   /// No description provided for @callRecordingPermissionHint.
@@ -4337,6 +4337,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Off'**
   String get voicemailStatusOff;
+
+  /// No description provided for @savedRecordingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved recordings'**
+  String get savedRecordingsTitle;
+
+  /// No description provided for @savedRecordingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to, search, share, and delete call recordings'**
+  String get savedRecordingsSubtitle;
+
+  /// No description provided for @viewSavedRecordings.
+  ///
+  /// In en, this message translates to:
+  /// **'View saved recordings'**
+  String get viewSavedRecordings;
+
+  /// No description provided for @recordingsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name or number'**
+  String get recordingsSearchHint;
+
+  /// No description provided for @recordingsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved call recordings yet'**
+  String get recordingsEmpty;
+
+  /// No description provided for @recordingsNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No recordings match your search'**
+  String get recordingsNoMatches;
+
+  /// No description provided for @recordingsAudioPermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow audio access'**
+  String get recordingsAudioPermissionTitle;
+
+  /// No description provided for @recordingsAudioPermissionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow audio permission to load previous recordings saved in Recordings/Nothing Dialer.'**
+  String get recordingsAudioPermissionSubtitle;
+
+  /// No description provided for @recordingsAllowAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get recordingsAllowAccess;
+
+  /// No description provided for @recordingsOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get recordingsOpenSettings;
+
+  /// No description provided for @recordingsUnknownCaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown caller'**
+  String get recordingsUnknownCaller;
+
+  /// No description provided for @recordingsDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete recording?'**
+  String get recordingsDeleteConfirmTitle;
+
+  /// No description provided for @recordingsDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This call recording will be permanently removed.'**
+  String get recordingsDeleteConfirmBody;
+
+  /// No description provided for @recordingsDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete this recording'**
+  String get recordingsDeleteFailed;
+
+  /// No description provided for @recordingsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 recordings} =1{1 recording} other{{count} recordings}}'**
+  String recordingsCount(int count);
+
+  /// No description provided for @durationHoursMinutesSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h {minutes}m {seconds}s'**
+  String durationHoursMinutesSeconds(int hours, int minutes, int seconds);
+
+  /// No description provided for @historyTotalCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 calls} =1{1 call} other{{count} calls}}'**
+  String historyTotalCalls(int count);
+
+  /// No description provided for @historyTotalTalkTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Total talk time · {duration}'**
+  String historyTotalTalkTime(String duration);
+
+  /// No description provided for @historyNotAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'Not answered'**
+  String get historyNotAnswered;
+
+  /// No description provided for @historyWifiCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi'**
+  String get historyWifiCall;
+
+  /// No description provided for @historyNoFilteredCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching calls in this filter'**
+  String get historyNoFilteredCalls;
 }
 
 class _AppLocalizationsDelegate

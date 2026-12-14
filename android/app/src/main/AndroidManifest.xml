@@ -35,6 +35,11 @@
     <!-- Call audio recording & audio routing -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Read previously saved call recordings from MediaStore / shared storage -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
     <!-- Carrier ViLTE video calling camera access -->
     <uses-permission android:name="android.permission.CAMERA" />
 

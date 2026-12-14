@@ -45,6 +45,8 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_PICK_RINGTONE = 1003
         const val REQUEST_VOICE_SEARCH = 1004
         const val REQUEST_VIDEO_CALL = 1005
+        const val REQUEST_AUDIO_LIBRARY_PERMISSION = 1006
+        const val REQUEST_DELETE_RECORDING = 1007
         const val EXTRA_OPEN_TAB = "open_tab"
 
         var isAppInForeground = false
@@ -98,6 +100,8 @@ class MainActivity : FlutterActivity() {
     /** Snapshot of phone-wide default before OEM ringtone picker (restore after). */
     private var defaultRingtoneBeforePick: android.net.Uri? = null
     private var voiceSearchResult: MethodChannel.Result? = null
+    private var pendingAudioPermissionResult: MethodChannel.Result? = null
+    private var pendingDeleteRecordingResult: MethodChannel.Result? = null
     private var torchMethodChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -210,11 +214,56 @@ class MainActivity : FlutterActivity() {
                         CallRecorder.getRecordedNumbers(appCtx)
                     }
                 }
+                "hasAudioLibraryPermission" -> {
+                    result.success(CallRecorder.hasAudioLibraryPermission(this))
+                }
+                "requestAudioLibraryPermission" -> {
+                    if (CallRecorder.hasAudioLibraryPermission(this)) {
+                        result.success(true)
+                    } else {
+                        pendingAudioPermissionResult?.success(false)
+                        pendingAudioPermissionResult = result
+                        val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            Manifest.permission.READ_MEDIA_AUDIO
+                        } else {
+                            Manifest.permission.READ_EXTERNAL_STORAGE
+                        }
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(perm),
+                            REQUEST_AUDIO_LIBRARY_PERMISSION,
+                        )
+                    }
+                }
                 "deleteRecording" -> {
                     val path = call.argument<String>("path") ?: ""
                     val appCtx = applicationContext
-                    runAsyncResult(result) {
-                        CallRecorder.deleteRecording(appCtx, path)
+                    ioExecutor.execute {
+                        val outcome = CallRecorder.deleteRecordingWithOutcome(appCtx, path)
+                        mainHandler.post {
+                            when (outcome) {
+                                CallRecorder.DeleteRecordingResult.Deleted -> result.success(true)
+                                CallRecorder.DeleteRecordingResult.Failed -> result.success(false)
+                                is CallRecorder.DeleteRecordingResult.NeedsConfirmation -> {
+                                    try {
+                                        pendingDeleteRecordingResult?.success(false)
+                                        pendingDeleteRecordingResult = result
+                                        startIntentSenderForResult(
+                                            outcome.intentSender,
+                                            REQUEST_DELETE_RECORDING,
+                                            null,
+                                            0,
+                                            0,
+                                            0,
+                                        )
+                                    } catch (e: Exception) {
+                                        Log.w(TAG, "Delete confirmation prompt failed: ${e.message}")
+                                        pendingDeleteRecordingResult = null
+                                        result.success(false)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 "shareRecording" -> {
@@ -226,6 +275,7 @@ class MainActivity : FlutterActivity() {
                     val status = ShizukuRecorderBridge.getStatusMap(this).toMutableMap()
                     status.putAll(AdbRecorderBridge.getStatusMap(this))
                     status["microphoneGranted"] = CallRecorder.hasRecordPermission(this)
+                    status["audioPermissionGranted"] = CallRecorder.hasAudioLibraryPermission(this)
                     status["privilegedCaptureReady"] = AdbRecorderBridge.isReady() || ShizukuRecorderBridge.isReady()
                     result.success(status)
                 }
@@ -1133,6 +1183,12 @@ class MainActivity : FlutterActivity() {
                     Toast.makeText(this, getString(R.string.in_call_camera_permission_required), Toast.LENGTH_SHORT).show()
                 }
             }
+            REQUEST_AUDIO_LIBRARY_PERMISSION -> {
+                val granted = grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+                pendingAudioPermissionResult?.success(granted || CallRecorder.hasAudioLibraryPermission(this))
+                pendingAudioPermissionResult = null
+            }
         }
     }
 
@@ -1203,6 +1259,9 @@ class MainActivity : FlutterActivity() {
                 voiceSearchResult?.success(null)
             }
             voiceSearchResult = null
+        } else if (requestCode == REQUEST_DELETE_RECORDING) {
+            pendingDeleteRecordingResult?.success(resultCode == RESULT_OK)
+            pendingDeleteRecordingResult = null
         }
     }
 
@@ -1233,6 +1292,10 @@ class MainActivity : FlutterActivity() {
         ringtoneResult = null
         voiceSearchResult?.success(null)
         voiceSearchResult = null
+        pendingAudioPermissionResult?.success(false)
+        pendingAudioPermissionResult = null
+        pendingDeleteRecordingResult?.success(false)
+        pendingDeleteRecordingResult = null
         try {
             super.onDestroy()
         } catch (e: IllegalArgumentException) {

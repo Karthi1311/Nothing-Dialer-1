@@ -2086,7 +2086,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get callRecordingSaveInfo =>
-      'Recordings are stored privately inside the app and can be played or shared from call history.';
+      'View and play saved recordings from Call recordings or inside Call history.';
 
   @override
   String get callRecordingPermissionHint =>
@@ -2263,4 +2263,92 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get voicemailStatusOff => 'Off';
+
+  @override
+  String get savedRecordingsTitle => 'Saved recordings';
+
+  @override
+  String get savedRecordingsSubtitle =>
+      'Listen to, search, share, and delete call recordings';
+
+  @override
+  String get viewSavedRecordings => 'View saved recordings';
+
+  @override
+  String get recordingsSearchHint => 'Search by name or number';
+
+  @override
+  String get recordingsEmpty => 'No saved call recordings yet';
+
+  @override
+  String get recordingsNoMatches => 'No recordings match your search';
+
+  @override
+  String get recordingsAudioPermissionTitle => 'Allow audio access';
+
+  @override
+  String get recordingsAudioPermissionSubtitle =>
+      'Allow audio permission to load previous recordings saved in Recordings/Nothing Dialer.';
+
+  @override
+  String get recordingsAllowAccess => 'Allow';
+
+  @override
+  String get recordingsOpenSettings => 'Settings';
+
+  @override
+  String get recordingsUnknownCaller => 'Unknown caller';
+
+  @override
+  String get recordingsDeleteConfirmTitle => 'Delete recording?';
+
+  @override
+  String get recordingsDeleteConfirmBody =>
+      'This call recording will be permanently removed.';
+
+  @override
+  String get recordingsDeleteFailed => 'Could not delete this recording';
+
+  @override
+  String recordingsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recordings',
+      one: '1 recording',
+      zero: '0 recordings',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String durationHoursMinutesSeconds(int hours, int minutes, int seconds) {
+    return '${hours}h ${minutes}m ${seconds}s';
+  }
+
+  @override
+  String historyTotalCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count calls',
+      one: '1 call',
+      zero: '0 calls',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historyTotalTalkTime(String duration) {
+    return 'Total talk time · $duration';
+  }
+
+  @override
+  String get historyNotAnswered => 'Not answered';
+
+  @override
+  String get historyWifiCall => 'Wi-Fi';
+
+  @override
+  String get historyNoFilteredCalls => 'No matching calls in this filter';
 }

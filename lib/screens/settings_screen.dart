@@ -38,6 +38,7 @@ import 'call_display_settings_sheet.dart';
 import 'incoming_ui_settings_sheet.dart';
 import 'contact_photo_settings_sheet.dart';
 import 'call_recording_settings_sheet.dart';
+import 'saved_recordings_screen.dart';
 
 enum _ColorSlot { background, accent }
 
@@ -2170,7 +2171,13 @@ class _SettingsScreenState extends State<SettingsScreen>
       l10n.blockedNumbersSubtitle,
       l10n.calling,
     ]);
-    final showCallLists = showFavourites || showBlocked;
+    final showSavedRecordings = _showSettingsItem(l10n.callListsSection, [
+      l10n.savedRecordingsTitle,
+      l10n.savedRecordingsSubtitle,
+      l10n.calling,
+    ]);
+    final showCallLists =
+        showFavourites || showBlocked || showSavedRecordings;
 
     final showRecentsContacts =
         _showSettingsItem(l10n.contactsAndRecentsSection, [
@@ -2718,6 +2725,21 @@ class _SettingsScreenState extends State<SettingsScreen>
                                     MaterialPageRoute(
                                       builder: (_) =>
                                           const BlockedNumbersScreen(),
+                                    ),
+                                  );
+                                },
+                              ),
+                            if (showSavedRecordings)
+                              _SettingsTile(
+                                icon: Icons.mic_none_outlined,
+                                title: l10n.savedRecordingsTitle,
+                                subtitle: l10n.savedRecordingsSubtitle,
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const SavedRecordingsScreen(),
                                     ),
                                   );
                                 },

@@ -6,8 +6,10 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
+import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../services/blocking_manager.dart';
+import '../services/recording_library_service.dart';
 import '../services/contacts_cache.dart';
 import '../services/contacts_compute.dart';
 import '../services/contact_by_phone.dart';
@@ -114,14 +116,10 @@ class _RecentsScreenState extends State<RecentsScreen>
   List<Contact> _contactSearchHits = [];
   int _contactSearchGeneration = 0;
   Timer? _searchDebounce;
-  Set<String> _recordedNumbersExact = const {};
-  Set<String> _recordedNumbersLast10 = const {};
-  List<String> _recordedNumbersAll = const [];
   List<Contact>? _cachedContactsForSearch;
   List<Map<String, dynamic>> _cachedContactSearchRows = const [];
   Map<String, Contact> _cachedContactSearchById = const {};
 
-  static final RegExp _nonDigitRegex = RegExp(r'\D');
   static const _channel = MethodChannel('nothing_dialer/control');
 
   @override
@@ -248,7 +246,6 @@ class _RecentsScreenState extends State<RecentsScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_maybeReloadCallLogIfNewer());
-      unawaited(_refreshRecordedNumbers());
     }
   }
 
@@ -300,55 +297,6 @@ class _RecentsScreenState extends State<RecentsScreen>
     });
   }
 
-  Future<void> _refreshRecordedNumbers() async {
-    try {
-      final res = await const MethodChannel(
-        'nothing_dialer/recording',
-      ).invokeMethod<List<dynamic>>('getRecordedNumbers');
-      if (res == null || !mounted) return;
-      final exact = <String>{};
-      final last10 = <String>{};
-      final all = <String>[];
-      for (final raw in res) {
-        final clean = raw.toString().replaceAll(_nonDigitRegex, '');
-        if (clean.isEmpty) continue;
-        if (exact.add(clean)) {
-          all.add(clean);
-          if (clean.length >= 10) {
-            last10.add(clean.substring(clean.length - 10));
-          } else if (clean.length >= 7) {
-            last10.add(clean);
-          }
-        }
-      }
-      if (!mounted) return;
-      setState(() {
-        _recordedNumbersExact = exact;
-        _recordedNumbersLast10 = last10;
-        _recordedNumbersAll = all;
-      });
-    } catch (_) {}
-  }
-
-  bool _hasRecordingFor(String number) {
-    if (_recordedNumbersExact.isEmpty) return false;
-    final clean = number.replaceAll(_nonDigitRegex, '');
-    if (clean.isEmpty) return false;
-    if (_recordedNumbersExact.contains(clean)) return true;
-    if (clean.length >= 7) {
-      final tail = clean.length >= 10
-          ? clean.substring(clean.length - 10)
-          : clean;
-      if (_recordedNumbersLast10.contains(tail)) return true;
-      for (final rec in _recordedNumbersAll) {
-        if (rec.length >= 7 && (rec.endsWith(clean) || clean.endsWith(rec))) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
   Future<void> _loadCallLog({
     List<CallLogEntry>? preloadedSorted,
     bool silent = false,
@@ -392,7 +340,6 @@ class _RecentsScreenState extends State<RecentsScreen>
       _lastMaxTimestampMs = list.isEmpty ? null : list.first.timestamp;
       await _scheduleRebuild();
       unawaited(_warmContactCacheForPhotos());
-      unawaited(_refreshRecordedNumbers());
       if (!mounted || loadSerial != _callLogLoadSerial) return;
       if (_loading) {
         setState(() => _loading = false);
@@ -838,7 +785,6 @@ class _RecentsScreenState extends State<RecentsScreen>
       return _CallTile(
         group: item,
         isBlocked: BlockingManager.isBlocked(item.number),
-        hasRecording: _hasRecordingFor(item.number),
         typeColor: _callTypeColor(item.callType),
         typeIcon: _callTypeIcon(item.callType),
         onCallTap: () => _call(item.number),
@@ -1487,30 +1433,12 @@ class _RecentsScreenState extends State<RecentsScreen>
     _loadCallLog(); // Refresh list after deletion
   }
 
-  Color _callTypeColor(CallType? type) {
-    switch (type) {
-      case CallType.missed:
-      case CallType.rejected:
-        return const Color(0xFFFF453A); // red
-      case CallType.incoming:
-        return Color(0xFF30D158); // green
-      default:
-        return Theme.of(context).colorScheme.onSurfaceVariant;
-    }
-  }
+  Color _callTypeColor(CallType? type) => callTypeVisualColor(
+    type,
+    defaultColor: Theme.of(context).colorScheme.onSurfaceVariant,
+  );
 
-  IconData _callTypeIcon(CallType? type) {
-    switch (type) {
-      case CallType.missed:
-        return Icons.call_missed;
-      case CallType.rejected:
-        return Icons.call_missed_outgoing;
-      case CallType.incoming:
-        return Icons.call_received;
-      default:
-        return Icons.call_made;
-    }
-  }
+  IconData _callTypeIcon(CallType? type) => callTypeIconData(type);
 
   // ── Build ───────────────────────────────────────────────────────────────────
 
@@ -1741,7 +1669,6 @@ class _RecentsScreenState extends State<RecentsScreen>
 class _CallTile extends StatefulWidget {
   final _GroupedCall group;
   final bool isBlocked;
-  final bool hasRecording;
   final Color typeColor;
   final IconData typeIcon;
   final VoidCallback onCallTap;
@@ -1751,7 +1678,6 @@ class _CallTile extends StatefulWidget {
   const _CallTile({
     required this.group,
     this.isBlocked = false,
-    this.hasRecording = false,
     required this.typeColor,
     required this.typeIcon,
     required this.onCallTap,
@@ -1810,6 +1736,65 @@ class _CallTileState extends State<_CallTile>
         _frequentTimesExpanded = false;
       }
     });
+  }
+
+  Widget _buildExpandedEntryDetailRow(
+    BuildContext context,
+    CallLogEntry entry,
+    String relativeTime,
+    AppLocalizations l10n,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    final locale = Localizations.localeOf(context).toString();
+    final dt = DateTime.fromMillisecondsSinceEpoch(entry.timestamp ?? 0);
+    final clockTime = (entry.timestamp ?? 0) > 0
+        ? DateFormat.jm(locale).format(dt)
+        : '';
+    final typeText = callTypeLabel(l10n, entry.callType);
+    final outcome = callOutcomeDetailLabel(
+      l10n,
+      entry,
+      (sec) => RecordingLibraryService.formatDurationLabel(l10n, sec),
+    );
+    final simName = entry.simDisplayName?.trim() ?? '';
+    final parts = <String>[
+      if (typeText.isNotEmpty) typeText,
+      if (clockTime.isNotEmpty) '$clockTime ($relativeTime)' else relativeTime,
+      if (outcome.isNotEmpty && outcome != typeText) outcome,
+      if (simName.isNotEmpty) simName,
+    ];
+    final entryColor = callTypeVisualColor(
+      entry.callType,
+      defaultColor: cs.onSurfaceVariant,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: Row(
+        children: [
+          Icon(
+            callTypeIconData(entry.callType),
+            size: 14,
+            color: entryColor,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              parts.join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.dialerTextStyle(
+                DialerFontRole.secondary,
+                TextStyle(
+                  color: cs.onSurfaceVariant,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -1958,16 +1943,6 @@ class _CallTileState extends State<_CallTile>
                                     ),
                                   ),
                                 ),
-                                if (widget.hasRecording) ...[
-                                  const SizedBox(width: 4),
-                                  Icon(
-                                    Icons.mic_none_outlined,
-                                    size: 14,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.primary,
-                                  ),
-                                ],
                               ],
                             ),
                           ],
@@ -2122,55 +2097,20 @@ class _CallTileState extends State<_CallTile>
                       ] else ...[
                         const SizedBox(height: 8),
                         for (int i = 0; i < group.entries.length; i++)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8.0),
-                            child: Text(
-                              group.entryRelativeTimes[i],
-                              style: context.dialerTextStyle(
-                                DialerFontRole.secondary,
-                                TextStyle(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
+                          _buildExpandedEntryDetailRow(
+                            context,
+                            group.entries[i],
+                            group.entryRelativeTimes[i],
+                            l10n,
                           ),
                       ],
                     ] else ...[
-                      if (group.entries.length > 1)
-                        for (int i = 0; i < group.entries.length; i++)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8.0),
-                            child: Text(
-                              group.entryRelativeTimes[i],
-                              style: context.dialerTextStyle(
-                                DialerFontRole.secondary,
-                                TextStyle(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          ),
-                      if (group.entries.length <= 1)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8.0),
-                          child: Text(
-                            group.entryRelativeTimes[0],
-                            style: context.dialerTextStyle(
-                              DialerFontRole.secondary,
-                              TextStyle(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
+                      for (int i = 0; i < group.entries.length; i++)
+                        _buildExpandedEntryDetailRow(
+                          context,
+                          group.entries[i],
+                          group.entryRelativeTimes[i],
+                          l10n,
                         ),
                     ],
                     const SizedBox(height: 12),

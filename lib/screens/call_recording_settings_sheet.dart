@@ -12,6 +12,7 @@ import '../services/app_font_config.dart';
 import '../services/contact_by_phone.dart';
 import '../services/contacts_cache.dart';
 import '../widgets/settings_picker_sheet.dart';
+import 'saved_recordings_screen.dart';
 
 Future<void> showCallRecordingSettingsSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -564,6 +565,36 @@ class _CallRecordingSettingsSheetState
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: ListTile(
+              dense: true,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              tileColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+              leading: Icon(
+                Icons.mic_none_outlined,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              title: Text(
+                l10n.viewSavedRecordings,
+                style: context.dialerTextStyle(
+                  DialerFontRole.primary,
+                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const SavedRecordingsScreen(),
+                  ),
+                );
+              },
             ),
           ),
           _buildAdbEngineCard(context, l10n),

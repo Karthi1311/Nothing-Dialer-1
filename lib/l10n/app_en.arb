@@ -873,7 +873,7 @@
   "callRecording": "Call recording",
   "callRecordingSubtitle": "Auto-record rules, wireless ADB / Shizuku audio setup",
   "callRecordingTitle": "Call Recording",
-  "callRecordingSaveInfo": "Recordings are stored privately inside the app and can be played or shared from call history.",
+  "callRecordingSaveInfo": "View and play saved recordings from Call recordings or inside Call history.",
   "callRecordingPermissionHint": "Enable built-in Wireless ADB, Shizuku, or Microphone permission for call recording.",
   "callRecordingRefreshTooltip": "Refresh",
   "shizukuStatusActive": "Shizuku active (two-way audio ready)",
@@ -944,5 +944,48 @@
   "callRecordingContactsPermissionRequired": "Contacts permission is required to pick saved contacts.",
   "routeToVoicemail": "Route to voicemail",
   "routeToVoicemailOn": "On — calls from this contact go straight to voicemail/busy",
-  "voicemailStatusOff": "Off"
+  "voicemailStatusOff": "Off",
+  "savedRecordingsTitle": "Saved recordings",
+  "savedRecordingsSubtitle": "Listen to, search, share, and delete call recordings",
+  "viewSavedRecordings": "View saved recordings",
+  "recordingsSearchHint": "Search by name or number",
+  "recordingsEmpty": "No saved call recordings yet",
+  "recordingsNoMatches": "No recordings match your search",
+  "recordingsAudioPermissionTitle": "Allow audio access",
+  "recordingsAudioPermissionSubtitle": "Allow audio permission to load previous recordings saved in Recordings/Nothing Dialer.",
+  "recordingsAllowAccess": "Allow",
+  "recordingsOpenSettings": "Settings",
+  "recordingsUnknownCaller": "Unknown caller",
+  "recordingsDeleteConfirmTitle": "Delete recording?",
+  "recordingsDeleteConfirmBody": "This call recording will be permanently removed.",
+  "recordingsDeleteFailed": "Could not delete this recording",
+  "recordingsCount": "{count, plural, =0{0 recordings} =1{1 recording} other{{count} recordings}}",
+  "@recordingsCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "durationHoursMinutesSeconds": "{hours}h {minutes}m {seconds}s",
+  "@durationHoursMinutesSeconds": {
+    "placeholders": {
+      "hours": {"type": "int"},
+      "minutes": {"type": "int"},
+      "seconds": {"type": "int"}
+    }
+  },
+  "historyTotalCalls": "{count, plural, =0{0 calls} =1{1 call} other{{count} calls}}",
+  "@historyTotalCalls": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "historyTotalTalkTime": "Total talk time · {duration}",
+  "@historyTotalTalkTime": {
+    "placeholders": {
+      "duration": {"type": "String"}
+    }
+  },
+  "historyNotAnswered": "Not answered",
+  "historyWifiCall": "Wi-Fi",
+  "historyNoFilteredCalls": "No matching calls in this filter"
 }

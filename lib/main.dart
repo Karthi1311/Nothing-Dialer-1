@@ -106,6 +106,7 @@ final ValueNotifier<Map<dynamic, dynamic>?> dialerCallStateNotifier =
 final ValueNotifier<String?> openDialpadRequestNotifier = ValueNotifier(null);
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 final ValueNotifier<int> recentsRefreshTickNotifier = ValueNotifier(0);
+final ValueNotifier<int> recordingsRefreshTickNotifier = ValueNotifier(0);
 final ValueNotifier<int> contactsRefreshTickNotifier = ValueNotifier(0);
 final ValueNotifier<int> clearRecentsSearchTickNotifier = ValueNotifier(0);
 final ValueNotifier<int> clearContactsSearchTickNotifier = ValueNotifier(0);

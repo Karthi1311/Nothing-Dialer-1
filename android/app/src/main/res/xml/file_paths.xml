@@ -12,4 +12,7 @@
     <external-path
         name="legacy_public_music"
         path="Music/Nothing Dialer/" />
+    <external-path
+        name="legacy_public_recordings"
+        path="Recordings/Nothing Dialer/" />
 </paths>

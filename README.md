@@ -48,7 +48,8 @@ A full replacement dialer built for **Nothing Phone (1)**. It combines a clean, 
 - **Per-entry actions:** Long-press menu for copy number, edit before call, add/remove favourites, block/unblock, and delete from call log.
 - **Refresh after calls:** Recents updates when a call ends and when returning to the app.
 - **Missed-call handling:** Native layer can surface missed-call notifications; opening Recents can clear missed-call notification state.
-- **Call history detail & inline recording playback:** Drill into a number’s full history from grouped entries. Calls with matching recordings show call duration, direction, and a tap-to-expand inline audio player (scrubbable timeline, speaker/earpiece routing, share, and delete) directly inside the history row.
+- **Call history detail & inline recording playback:** Drill into a number’s full history from grouped entries with call summary stats, All/Incoming/Outgoing/Missed filters, start–end time ranges, call outcomes (`Not answered`, `Missed`, `Rejected`, duration), SIM badges, and tap-to-expand inline audio playback for recorded calls (scrubbable timeline, speaker/earpiece routing, share, and delete).
+- **Saved recordings menu (Settings → Call lists → Saved recordings):** Dedicated searchable library showing all app-private and legacy (`Recordings/Nothing Dialer`) recordings in one place.
 
 ### Contacts
 
@@ -112,7 +113,7 @@ Three styles are available under **Settings → Answer method** on the native in
   - **Record All Calls:** Automatically records every connected call.
   - **Record Unsaved Numbers:** Automatically records calls from numbers not saved in contacts.
   - **Record Selected Numbers:** Automatically records calls for picked contacts or manually entered phone numbers.
-- **Capture engine:** Supports privileged `Shizuku` (`uid=2000`) `VOICE_CALL` audio streaming via a bound user service (`ICallAudioCaptureService` / `ShizukuCallRecorderService`) when active, with standard microphone `AudioRecord` fallback. Audio is encoded as `.m4a` via `MediaCodec` + `MediaMuxer` and stored privately in app storage (`filesDir/recordings`) with opaque filenames and a private metadata index (and can be played or shared via `FileProvider` from call history).
+- **Capture engine:** Supports built-in Android 11+ Wireless Debugging (`uid=2000`) `VOICE_CALL` audio capture (no external Shizuku app required — Wireless Debugging can be turned off once started), optional `Shizuku` compatibility, and standard microphone `AudioRecord` fallback. Audio is encoded as `.m4a` via `MediaCodec` + `MediaMuxer` and stored privately in app storage (`filesDir/recordings`), while also discovering legacy recordings in `Recordings/Nothing Dialer` / MediaStore when `READ_MEDIA_AUDIO` is granted.
 - **Shizuku setup card:** Shows live status in Call Recording settings with direct actions (`Allow`, `Open`, `Get`) and status refresh.
 
 ### Dialing, USSD, SIM, and blocking

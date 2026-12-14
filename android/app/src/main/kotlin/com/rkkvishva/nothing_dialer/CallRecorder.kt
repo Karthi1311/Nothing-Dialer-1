@@ -2,10 +2,12 @@ package com.rkkvishva.nothing_dialer
 
 import android.Manifest
 import android.app.Activity
+import android.app.RecoverableSecurityException
 import android.content.ClipData
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -74,10 +76,20 @@ object CallRecorder {
         val stoppedCallbacks = mutableListOf<() -> Unit>()
     }
 
+    sealed interface DeleteRecordingResult {
+        data object Deleted : DeleteRecordingResult
+        data object Failed : DeleteRecordingResult
+        data class NeedsConfirmation(val intentSender: IntentSender) : DeleteRecordingResult
+    }
+
     private sealed interface AuthorizedRecording {
         data class LocalFile(val file: File, val isPrivate: Boolean) : AuthorizedRecording
         data class MediaStoreItem(val uri: Uri, val displayName: String) : AuthorizedRecording
     }
+
+    private val LEGACY_TIMESTAMP_REGEX = Regex("_(\\d{8})_(\\d{6})(?:\\.|$)")
+    private val DATE_PART_REGEX = Regex("\\d{8}")
+    private val TIME_PART_REGEX = Regex("\\d{6}")
 
     private val stateLock = Any()
     private val indexLock = Any()
@@ -869,9 +881,35 @@ object CallRecorder {
             if (!exists()) mkdirs()
         }
 
+    fun hasAudioLibraryPermission(context: Context): Boolean {
+        val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        return ContextCompat.checkSelfPermission(context, perm) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
     private fun legacyRecordingDirs(context: Context): List<File> = buildList {
         add(File(context.getExternalFilesDir(null), "Recordings"))
         add(File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), FOLDER_NAME))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            @Suppress("DEPRECATION")
+            add(
+                File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_RECORDINGS),
+                    FOLDER_NAME,
+                )
+            )
+        }
+        @Suppress("DEPRECATION")
+        add(
+            File(
+                Environment.getExternalStorageDirectory(),
+                "Recordings/$FOLDER_NAME",
+            )
+        )
         @Suppress("DEPRECATION")
         add(
             File(
@@ -1004,13 +1042,39 @@ object CallRecorder {
     private fun parseLegacyNumberFromFileName(fileName: String): String {
         val base = fileName.substringBeforeLast('.')
         val parts = base.split("_")
-        return if (parts.size >= 2) parts[1] else "Unknown"
+        if (parts.size >= 4 &&
+            DATE_PART_REGEX.matches(parts[parts.size - 2]) &&
+            TIME_PART_REGEX.matches(parts[parts.size - 1])
+        ) {
+            val number = parts.subList(1, parts.size - 2).joinToString("_")
+            if (number.isNotBlank()) return number
+        }
+        return if (parts.size >= 2 && parts[1].isNotBlank()) parts[1] else "Unknown"
+    }
+
+    private fun parseLegacyTimestampFromFileName(fileName: String): Long? {
+        val match = LEGACY_TIMESTAMP_REGEX.find(fileName) ?: return null
+        return try {
+            val fmt = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).apply {
+                isLenient = false
+            }
+            fmt.parse("${match.groupValues[1]}${match.groupValues[2]}")?.time
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun forEachRecording(
         context: Context,
         phoneNumber: String? = null,
-        onMatch: (fileName: String, filePath: String, number: String, timestamp: Long, fileSize: Long) -> Unit,
+        onMatch: (
+            fileName: String,
+            filePath: String,
+            number: String,
+            timestamp: Long,
+            fileSize: Long,
+            durationMs: Long,
+        ) -> Unit,
     ) {
         val cleanFilter = phoneNumber?.replace(Regex("[^0-9]"), "")
         val seenNames = mutableSetOf<String>()
@@ -1027,8 +1091,9 @@ object CallRecorder {
                 val meta = indexSnapshot.optJSONObject(f.name)
                 val number = meta?.optString("number")?.takeIf { it.isNotBlank() } ?: "Unknown"
                 val ts = meta?.optLong("timestamp", 0L)?.takeIf { it > 0L } ?: f.lastModified()
+                val durationMs = meta?.optLong("durationMs", 0L)?.coerceAtLeast(0L) ?: 0L
                 if (!matchesPhoneFilter(number, cleanFilter)) continue
-                onMatch(f.name, f.absolutePath, number, ts, f.length())
+                onMatch(f.name, f.absolutePath, number, ts, f.length(), durationMs)
             }
         }
 
@@ -1040,7 +1105,8 @@ object CallRecorder {
                     MediaStore.Audio.Media.DISPLAY_NAME,
                     MediaStore.Audio.Media.DATE_MODIFIED,
                     MediaStore.Audio.Media.SIZE,
-                    MediaStore.Audio.Media.RELATIVE_PATH
+                    MediaStore.Audio.Media.RELATIVE_PATH,
+                    MediaStore.Audio.Media.DURATION,
                 )
                 val selection =
                     "${MediaStore.Audio.Media.IS_PENDING} = 0 AND ${MediaStore.Audio.Media.DISPLAY_NAME} LIKE ?"
@@ -1059,6 +1125,7 @@ object CallRecorder {
                     val dateIdx = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
                     val sizeIdx = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
                     val relIdx = cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
+                    val durIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION)
 
                     while (cursor.moveToNext()) {
                         val fileName = cursor.getString(nameIdx) ?: continue
@@ -1068,6 +1135,7 @@ object CallRecorder {
                         }
                         val size = cursor.getLong(sizeIdx)
                         if (size <= 0L) continue
+                        if (!seenNames.add(fileName)) continue
 
                         val number = parseLegacyNumberFromFileName(fileName)
                         if (!matchesPhoneFilter(number, cleanFilter)) continue
@@ -1077,9 +1145,10 @@ object CallRecorder {
                             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                             id
                         )
-                        val ts = cursor.getLong(dateIdx) * 1000L
-                        seenNames.add(fileName)
-                        onMatch(fileName, uri.toString(), number, ts, size)
+                        val ts = parseLegacyTimestampFromFileName(fileName)
+                            ?: (cursor.getLong(dateIdx) * 1000L)
+                        val durMs = if (durIdx != -1) cursor.getLong(durIdx).coerceAtLeast(0L) else 0L
+                        onMatch(fileName, uri.toString(), number, ts, size, durMs)
                     }
                 }
             } catch (e: Exception) {
@@ -1097,7 +1166,8 @@ object CallRecorder {
                 if (!seenNames.add(f.name)) continue
                 val number = parseLegacyNumberFromFileName(f.name)
                 if (!matchesPhoneFilter(number, cleanFilter)) continue
-                onMatch(f.name, f.absolutePath, number, f.lastModified(), f.length())
+                val ts = parseLegacyTimestampFromFileName(f.name) ?: f.lastModified()
+                onMatch(f.name, f.absolutePath, number, ts, f.length(), 0L)
             }
         }
     }
@@ -1108,14 +1178,15 @@ object CallRecorder {
      */
     fun getRecordings(context: Context, phoneNumber: String? = null): List<Map<String, Any>> {
         val results = mutableListOf<Map<String, Any>>()
-        forEachRecording(context, phoneNumber) { fileName, filePath, number, timestamp, fileSize ->
+        forEachRecording(context, phoneNumber) { fileName, filePath, number, timestamp, fileSize, durationMs ->
             results.add(
                 mapOf(
                     "fileName" to fileName,
                     "filePath" to filePath,
                     "number" to number,
                     "timestamp" to timestamp,
-                    "fileSize" to fileSize
+                    "fileSize" to fileSize,
+                    "durationMs" to durationMs,
                 )
             )
         }
@@ -1125,7 +1196,7 @@ object CallRecorder {
     /** Returns distinct phone numbers that have at least one call recording. */
     fun getRecordedNumbers(context: Context): List<String> {
         val numbers = LinkedHashSet<String>()
-        forEachRecording(context) { _, _, number, _, _ ->
+        forEachRecording(context) { _, _, number, _, _, _ ->
             if (number.isNotBlank() && number != "Unknown") {
                 numbers.add(number)
             }
@@ -1185,16 +1256,38 @@ object CallRecorder {
         return null
     }
 
-    fun deleteRecording(context: Context, filePath: String): Boolean {
+    fun deleteRecordingWithOutcome(context: Context, filePath: String): DeleteRecordingResult {
         val authorized = resolveAuthorizedRecording(context, filePath)
         if (authorized == null) {
             Log.w(TAG, "Rejected delete outside authorized recording locations")
-            return false
+            return DeleteRecordingResult.Failed
         }
         return try {
             when (authorized) {
                 is AuthorizedRecording.MediaStoreItem -> {
-                    context.contentResolver.delete(authorized.uri, null, null) > 0
+                    try {
+                        if (context.contentResolver.delete(authorized.uri, null, null) > 0) {
+                            DeleteRecordingResult.Deleted
+                        } else {
+                            DeleteRecordingResult.Failed
+                        }
+                    } catch (sec: SecurityException) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            val pi = MediaStore.createDeleteRequest(
+                                context.contentResolver,
+                                listOf(authorized.uri),
+                            )
+                            DeleteRecordingResult.NeedsConfirmation(pi.intentSender)
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                            sec is RecoverableSecurityException
+                        ) {
+                            DeleteRecordingResult.NeedsConfirmation(
+                                sec.userAction.actionIntent.intentSender,
+                            )
+                        } else {
+                            DeleteRecordingResult.Failed
+                        }
+                    }
                 }
                 is AuthorizedRecording.LocalFile -> {
                     val deleted = authorized.file.delete()
@@ -1207,14 +1300,17 @@ object CallRecorder {
                             }
                         }
                     }
-                    deleted
+                    if (deleted) DeleteRecordingResult.Deleted else DeleteRecordingResult.Failed
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to delete recording: ${e.message}")
-            false
+            DeleteRecordingResult.Failed
         }
     }
+
+    fun deleteRecording(context: Context, filePath: String): Boolean =
+        deleteRecordingWithOutcome(context, filePath) == DeleteRecordingResult.Deleted
 
     fun shareRecording(context: Context, filePath: String): Boolean {
         val authorized = resolveAuthorizedRecording(context, filePath)
