@@ -665,7 +665,9 @@ class GlyphInCallService : InCallService() {
         callCallbacks[call] = callback
         call.registerCallback(callback)
 
-        if (ShizukuRecorderBridge.isReady()) {
+        if (!com.rkkvishva.nothing_dialer.adb.AdbRecorderBridge.isReady() &&
+            ShizukuRecorderBridge.isReady()
+        ) {
             ShizukuRecorderBridge.warmUpAsync(this)
         }
 

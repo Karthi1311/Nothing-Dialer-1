@@ -2075,7 +2075,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get callRecording => 'Call recording';
 
   @override
-  String get callRecordingSubtitle => 'Auto-record rules, Shizuku audio setup';
+  String get callRecordingSubtitle =>
+      'Auto-record rules, wireless ADB / Shizuku audio setup';
 
   @override
   String get callRecordingTitle => 'Call Recording';
@@ -2086,7 +2087,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get callRecordingPermissionHint =>
-      'Enable Shizuku or Microphone permission for call recording.';
+      'Enable built-in Wireless ADB, Shizuku, or Microphone permission for call recording.';
 
   @override
   String get callRecordingRefreshTooltip => 'Refresh';
@@ -2107,10 +2108,76 @@ class AppLocalizationsRu extends AppLocalizations {
   String get shizukuActionOpen => 'Open';
 
   @override
-  String get shizukuStatusRequired => 'Shizuku required for call audio';
+  String get shizukuStatusRequired =>
+      'Shizuku optional (or use built-in ADB above)';
 
   @override
   String get shizukuActionGet => 'Get';
+
+  @override
+  String get adbEngineStatusActive =>
+      'Built-in ADB active (Wireless debugging can stay off)';
+
+  @override
+  String get adbEngineStatusPaired =>
+      'Built-in ADB paired — turn on Wireless debugging & tap Start';
+
+  @override
+  String get adbEngineStatusSetup =>
+      'Built-in ADB engine (no Shizuku app needed)';
+
+  @override
+  String get adbEngineActionStart => 'Start';
+
+  @override
+  String get adbEngineActionSetup => 'Set up';
+
+  @override
+  String get adbEngineActionPair => 'Pair & Start';
+
+  @override
+  String get adbEngineActionStop => 'Stop';
+
+  @override
+  String get adbEngineActionOpenSettings => 'Developer settings';
+
+  @override
+  String get adbSetupSheetTitle => 'Wireless Debugging Setup';
+
+  @override
+  String get adbSetupSteps =>
+      '1. Open Developer options -> Wireless debugging and turn it ON.\n2. First time only: tap \"Pair device with pairing code\" (split screen or notification works well) and enter the pairing port and 6-digit code below.\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot.';
+
+  @override
+  String get adbPairingPortLabel => 'Pairing port';
+
+  @override
+  String get adbPairingCodeLabel => '6-digit pairing code';
+
+  @override
+  String get adbConnectPortOptionalLabel => 'Connection port (auto if blank)';
+
+  @override
+  String adbPortDetectedHint(int port) {
+    return 'Detected port $port';
+  }
+
+  @override
+  String get adbStartedTurnOffHint =>
+      'Audio capture active (uid=2000). You can turn off Wireless debugging now; it works until reboot.';
+
+  @override
+  String get adbInvalidPortOrCodeError =>
+      'Enter a valid pairing port and 6-digit pairing code.';
+
+  @override
+  String get adbGenericFailure => 'Could not connect to Wireless debugging.';
+
+  @override
+  String get adbPairSectionTitle => 'First-time pairing';
+
+  @override
+  String get adbConnectSectionTitle => 'Quick start (already paired)';
 
   @override
   String get callRecordingModeOff => 'Off';

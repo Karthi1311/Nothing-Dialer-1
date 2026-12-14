@@ -3,6 +3,8 @@
     package="com.rkkvishva.nothing_dialer">
 
     <!-- ─── Permissions ─── -->
+    <!-- Built-in Wireless Debugging mDNS status -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Noto multilingual font download (google_fonts) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Required to use InCallService as Default Dialer -->
@@ -356,6 +358,14 @@
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- Built-in Wireless Debugging (uid=2000 app_process) binder receiver -->
+        <provider
+            android:name="com.rkkvishva.nothing_dialer.adb.LocalAdbBridgeProvider"
+            android:authorities="${applicationId}.adb_bridge"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false" />
 
         <!-- Flutter embedding meta-data -->
         <meta-data

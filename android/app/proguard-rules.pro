@@ -3,6 +3,13 @@
 
 # Shizuku UserService and AIDL interfaces (instantiated via reflection in remote process)
 -keep class com.rkkvishva.nothing_dialer.shizuku.** { *; }
+-keep class com.rkkvishva.nothing_dialer.adb.** { *; }
+-keep class io.github.muntashirakon.adb.** { *; }
+-keep class org.conscrypt.** { *; }
+-keep class android.sun.security.** { *; }
+-dontwarn org.conscrypt.**
+-dontwarn android.sun.security.**
+-dontwarn sun.misc.Unsafe
 -keep public class * extends android.os.Binder implements android.os.IInterface {
     public <init>();
     public <init>(android.content.Context);

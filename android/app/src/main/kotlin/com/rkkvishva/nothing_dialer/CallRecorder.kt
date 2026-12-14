@@ -26,6 +26,7 @@ import android.provider.MediaStore
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.rkkvishva.nothing_dialer.adb.AdbRecorderBridge
 import com.rkkvishva.nothing_dialer.shizuku.ICallAudioCaptureService
 import com.rkkvishva.nothing_dialer.shizuku.ShizukuRecorderBridge
 import org.json.JSONObject
@@ -165,15 +166,15 @@ object CallRecorder {
     }
 
     fun canRecord(context: Context): Boolean {
-        return ShizukuRecorderBridge.isReady() || hasRecordPermission(context)
+        return AdbRecorderBridge.isReady() || ShizukuRecorderBridge.isReady() || hasRecordPermission(context)
     }
 
     fun startRecording(context: Context, phoneNumber: String): Boolean {
         val appContext = context.applicationContext
-        val shizukuReady = ShizukuRecorderBridge.isReady()
+        val shizukuReady = AdbRecorderBridge.isReady() || ShizukuRecorderBridge.isReady()
         val hasMicPerm = hasRecordPermission(appContext)
         if (!shizukuReady && !hasMicPerm) {
-            Log.w(TAG, "Cannot start recording: neither Shizuku nor RECORD_AUDIO is ready")
+            Log.w(TAG, "Cannot start recording: neither privileged daemon nor RECORD_AUDIO is ready")
             return false
         }
 
@@ -381,9 +382,10 @@ object CallRecorder {
     )
 
     private fun tryShizukuCapture(appContext: Context, session: RecordingSession): CaptureSummary? {
-        val svc = ShizukuRecorderBridge.getServiceBlocking(appContext, timeoutMs = 2500L)
+        val svc = AdbRecorderBridge.getService()
+            ?: ShizukuRecorderBridge.getServiceBlocking(appContext, timeoutMs = 2500L)
         if (svc == null) {
-            Log.w(TAG, "Shizuku UserService unavailable after bind wait")
+            Log.w(TAG, "Privileged audio capture service unavailable after bind wait")
             return null
         }
         if (session.stopRequested.get()) return null

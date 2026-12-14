@@ -4017,7 +4017,7 @@ abstract class AppLocalizations {
   /// No description provided for @callRecordingSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Auto-record rules, Shizuku audio setup'**
+  /// **'Auto-record rules, wireless ADB / Shizuku audio setup'**
   String get callRecordingSubtitle;
 
   /// No description provided for @callRecordingTitle.
@@ -4035,7 +4035,7 @@ abstract class AppLocalizations {
   /// No description provided for @callRecordingPermissionHint.
   ///
   /// In en, this message translates to:
-  /// **'Enable Shizuku or Microphone permission for call recording.'**
+  /// **'Enable built-in Wireless ADB, Shizuku, or Microphone permission for call recording.'**
   String get callRecordingPermissionHint;
 
   /// No description provided for @callRecordingRefreshTooltip.
@@ -4077,7 +4077,7 @@ abstract class AppLocalizations {
   /// No description provided for @shizukuStatusRequired.
   ///
   /// In en, this message translates to:
-  /// **'Shizuku required for call audio'**
+  /// **'Shizuku optional (or use built-in ADB above)'**
   String get shizukuStatusRequired;
 
   /// No description provided for @shizukuActionGet.
@@ -4085,6 +4085,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Get'**
   String get shizukuActionGet;
+
+  /// No description provided for @adbEngineStatusActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in ADB active (Wireless debugging can stay off)'**
+  String get adbEngineStatusActive;
+
+  /// No description provided for @adbEngineStatusPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in ADB paired — turn on Wireless debugging & tap Start'**
+  String get adbEngineStatusPaired;
+
+  /// No description provided for @adbEngineStatusSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in ADB engine (no Shizuku app needed)'**
+  String get adbEngineStatusSetup;
+
+  /// No description provided for @adbEngineActionStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get adbEngineActionStart;
+
+  /// No description provided for @adbEngineActionSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get adbEngineActionSetup;
+
+  /// No description provided for @adbEngineActionPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair & Start'**
+  String get adbEngineActionPair;
+
+  /// No description provided for @adbEngineActionStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get adbEngineActionStop;
+
+  /// No description provided for @adbEngineActionOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer settings'**
+  String get adbEngineActionOpenSettings;
+
+  /// No description provided for @adbSetupSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless Debugging Setup'**
+  String get adbSetupSheetTitle;
+
+  /// No description provided for @adbSetupSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Open Developer options -> Wireless debugging and turn it ON.\n2. First time only: tap \"Pair device with pairing code\" (split screen or notification works well) and enter the pairing port and 6-digit code below.\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot.'**
+  String get adbSetupSteps;
+
+  /// No description provided for @adbPairingPortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing port'**
+  String get adbPairingPortLabel;
+
+  /// No description provided for @adbPairingCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'6-digit pairing code'**
+  String get adbPairingCodeLabel;
+
+  /// No description provided for @adbConnectPortOptionalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection port (auto if blank)'**
+  String get adbConnectPortOptionalLabel;
+
+  /// No description provided for @adbPortDetectedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected port {port}'**
+  String adbPortDetectedHint(int port);
+
+  /// No description provided for @adbStartedTurnOffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio capture active (uid=2000). You can turn off Wireless debugging now; it works until reboot.'**
+  String get adbStartedTurnOffHint;
+
+  /// No description provided for @adbInvalidPortOrCodeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid pairing port and 6-digit pairing code.'**
+  String get adbInvalidPortOrCodeError;
+
+  /// No description provided for @adbGenericFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect to Wireless debugging.'**
+  String get adbGenericFailure;
+
+  /// No description provided for @adbPairSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'First-time pairing'**
+  String get adbPairSectionTitle;
+
+  /// No description provided for @adbConnectSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick start (already paired)'**
+  String get adbConnectSectionTitle;
 
   /// No description provided for @callRecordingModeOff.
   ///

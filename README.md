@@ -179,7 +179,8 @@ Three styles are available under **Settings → Answer method** on the native in
 - **Flutter** (Dart SDK **^3.11.0**), Material 3 UI.
 - **Android:** Kotlin, Android Gradle Plugin 9.1.1 / Gradle 9.3.1, `compileSdk = 36`, core library desugaring, AIDL enabled.
 - **Native bridges:** `MethodChannel` endpoints `nothing_dialer/control`, `nothing_dialer/recording`, `nothing_dialer/player`, `nothing_dialer/glyph`, `nothing_dialer/torch`, and `EventChannel` `nothing_dialer/contacts`.
-- **Call audio capture:** `dev.rikka.shizuku:api` & `provider` (`13.1.5`) for optional `uid=2000` `VOICE_CALL` streaming; `MediaCodec` + `MediaMuxer` AAC `.m4a` encoding and `MediaPlayer` in-history playback (`NativeAudioPlayer.kt`).
+- **Call audio capture:** `dev.rikka.shizuku:api` & `provider` (`13.1.5`) or the built-in Android 11+ Wireless Debugging starter (`libadb-android:3.1.1`, `uid=2000` `app_process` daemon via `AdbRecorderBridge.kt` without needing external Shizuku installed) for `VOICE_CALL` streaming; `MediaCodec` + `MediaMuxer` AAC `.m4a` encoding and `MediaPlayer` in-history playback (`NativeAudioPlayer.kt`).
+- **Carrier Video Calling (ViLTE):** `InCallService.VideoCall` remote & preview `TextureView` surfaces, front/back **Swap camera** (`CameraManager`), camera pause/resume, mid-call audio-to-video upgrade, incoming Video vs Voice-only answer (`CallVideoController.kt`), and Video Call triggers in Dialpad, Contact Details, and Recents.
 - **Nothing Ketchum SDK:** `compileOnly` JAR under `android/app/libs/` for Glyph control on supported hardware.
 
 ### Main dependencies
@@ -205,7 +206,7 @@ Three styles are available under **Settings → Answer method** on the native in
 - `lib/services/`: Theming, blocking, favourites, recents/contacts compute isolates, contact photo caching, USSD detection, locale, fonts, voice search.
 - `lib/widgets/`: Shared avatars, inline call recording player (`InlineCallPlayer`), ongoing call banner, SIM badges, font scopes.
 - `lib/l10n/`: ARB templates and generated `app_localizations.dart`.
-- `android/app/src/main/kotlin/...`: Telecom, in-call & conference UI (`InCallActivity.kt`), call recording (`CallRecorder.kt`, `ShizukuCallRecorderService.kt`, `AutoRecordRuleEvaluator.kt`), native audio playback (`NativeAudioPlayer.kt`), USSD/MMI (`UssdHelper.kt`), torch, launcher icons, voice search.
+- `android/app/src/main/kotlin/...`: Telecom, in-call, video & conference UI (`InCallActivity.kt`, `CallVideoController.kt`), call recording (`CallRecorder.kt`, `ShizukuCallRecorderService.kt`, `adb/AdbRecorderBridge.kt`, `adb/AdbRecorderDaemon.kt`, `AutoRecordRuleEvaluator.kt`), native audio playback (`NativeAudioPlayer.kt`), USSD/MMI (`UssdHelper.kt`), torch, launcher icons, voice search.
 - `tool/`: Locale ARB generation, Android in-call strings, and l10n check scripts.
 - `scripts/regenerate_l10n.sh`: One-shot l10n + Android string regeneration.
 - `scripts/regenerate_icons.sh`: Regenerate launcher icon variants.

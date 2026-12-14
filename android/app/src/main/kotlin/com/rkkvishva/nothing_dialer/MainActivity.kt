@@ -22,6 +22,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.rkkvishva.nothing_dialer.adb.AdbRecorderBridge
 import com.rkkvishva.nothing_dialer.shizuku.ShizukuRecorderBridge
 import io.flutter.embedding.android.FlutterActivity
 import java.util.Locale
@@ -223,7 +224,9 @@ class MainActivity : FlutterActivity() {
                 }
                 "getRecordingEngineStatus" -> {
                     val status = ShizukuRecorderBridge.getStatusMap(this).toMutableMap()
+                    status.putAll(AdbRecorderBridge.getStatusMap(this))
                     status["microphoneGranted"] = CallRecorder.hasRecordPermission(this)
+                    status["privilegedCaptureReady"] = AdbRecorderBridge.isReady() || ShizukuRecorderBridge.isReady()
                     result.success(status)
                 }
                 "requestShizukuPermission" -> {
@@ -233,6 +236,36 @@ class MainActivity : FlutterActivity() {
                 }
                 "openShizukuApp" -> {
                     result.success(ShizukuRecorderBridge.openShizukuApp(this))
+                }
+                "startAdbDiscovery" -> {
+                    AdbRecorderBridge.startMdnsDiscovery(this)
+                    result.success(true)
+                }
+                "stopAdbDiscovery" -> {
+                    AdbRecorderBridge.stopMdnsDiscovery()
+                    result.success(true)
+                }
+                "openWirelessDebuggingSettings" -> {
+                    result.success(AdbRecorderBridge.openWirelessDebuggingSettings(this))
+                }
+                "pairAndStartAdbRecorder" -> {
+                    val port = call.argument<Int>("pairingPort") ?: 0
+                    val code = call.argument<String>("pairingCode") ?: ""
+                    val connectPort = call.argument<Int>("connectPort")
+                    AdbRecorderBridge.pairAndStart(this, port, code, connectPort) { ok, err ->
+                        result.success(mapOf("ok" to ok, "error" to err))
+                    }
+                }
+                "startAdbRecorder" -> {
+                    val connectPort = call.argument<Int>("connectPort")
+                    AdbRecorderBridge.startDaemon(this, connectPort) { ok, err ->
+                        result.success(mapOf("ok" to ok, "error" to err))
+                    }
+                }
+                "stopAdbRecorder" -> {
+                    AdbRecorderBridge.stopDaemon {
+                        result.success(true)
+                    }
                 }
                 else -> result.notImplemented()
             }

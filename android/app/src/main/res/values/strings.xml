@@ -95,4 +95,10 @@
     <string name="native_mmi_confirm_title">Confirm carrier code</string>
     <string name="native_mmi_confirm_message">Send code %1$s to your carrier or SIM?</string>
     <string name="native_mmi_confirm_send">Send</string>
+    <string name="adb_recorder_android11_required">Built-in wireless debugging requires Android 11 or newer</string>
+    <string name="adb_recorder_invalid_pairing_input">Enter a valid pairing port and 6-digit pairing code</string>
+    <string name="adb_recorder_pair_failed">Pairing failed. Re-check the pairing port and code in Wireless debugging</string>
+    <string name="adb_recorder_pairing_required">Device not paired yet. Open Pair device with pairing code first</string>
+    <string name="adb_recorder_connect_failed">Could not connect to Wireless debugging. Ensure Wireless debugging is on</string>
+    <string name="adb_recorder_daemon_bind_timeout">ADB connected, but the call audio service did not respond in time</string>
 </resources>
