@@ -244,6 +244,7 @@ class GlyphInCallService : InCallService() {
                 "contactName" to displayWithCount,
                 "simLabel" to simLabel,
                 "callCount" to callCount,
+                "isVideo" to CallVideoController.isVideoCall(call),
             )
         }
     }
@@ -322,6 +323,7 @@ class GlyphInCallService : InCallService() {
     private val pendingMmiCalls = mutableSetOf<Call>()
     private val autoRecordAttemptedCalls = mutableSetOf<Call>()
     private val manualRecordArmedCalls = mutableSetOf<Call>()
+    private val autoSpeakerVideoCalls = mutableSetOf<Call>()
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun ringingCall(): Call? = activeCalls.lastOrNull { isRingingState(it.state) }
@@ -360,7 +362,7 @@ class GlyphInCallService : InCallService() {
      * is put on hold first — answering call waiting without that drops the
      * new call on most networks.
      */
-    fun answerCall(call: Call? = null) {
+    fun answerCall(call: Call? = null, requestedVideoState: Int? = null) {
         val target = call ?: ringingCall() ?: currentCall ?: return
         for (other in activeCalls.toList()) {
             if (other === target) continue
@@ -374,8 +376,16 @@ class GlyphInCallService : InCallService() {
                 }
             }
         }
+        val answerVideoState = requestedVideoState ?: if (
+            CallVideoController.isVideoCall(target) &&
+            CallVideoController.hasCameraPermission(this)
+        ) {
+            VideoProfile.STATE_BIDIRECTIONAL
+        } else {
+            VideoProfile.STATE_AUDIO_ONLY
+        }
         try {
-            target.answer(VideoProfile.STATE_AUDIO_ONLY)
+            target.answer(answerVideoState)
         } catch (e: Exception) {
             Log.e(TAG, "answer failed", e)
         }
@@ -463,7 +473,10 @@ class GlyphInCallService : InCallService() {
         }
     }
 
-    fun answerWaitingAndEndCurrent(ringingCall: Call) {
+    fun answerWaitingAndEndCurrent(
+        ringingCall: Call,
+        requestedVideoState: Int = VideoProfile.STATE_AUDIO_ONLY,
+    ) {
         val toEnd = topLevelCallsInternal().firstOrNull {
             it !== ringingCall && it.state == Call.STATE_ACTIVE
         } ?: topLevelCallsInternal().firstOrNull {
@@ -474,12 +487,13 @@ class GlyphInCallService : InCallService() {
         }
 
         if (toEnd == null) {
-            ringingCall.answer(VideoProfile.STATE_AUDIO_ONLY)
+            ringingCall.answer(requestedVideoState)
             return
         }
 
         pendingEndAndAnswerFallback?.let { mainHandler.removeCallbacks(it) }
         pendingEndAndAnswerTarget = toEnd to ringingCall
+        pendingEndAndAnswerVideoState = requestedVideoState
 
         val fallback = Runnable {
             completePendingEndAndAnswer()
@@ -492,14 +506,16 @@ class GlyphInCallService : InCallService() {
 
     private fun completePendingEndAndAnswer() {
         val target = pendingEndAndAnswerTarget ?: return
+        val answerVideoState = pendingEndAndAnswerVideoState
         pendingEndAndAnswerTarget = null
+        pendingEndAndAnswerVideoState = VideoProfile.STATE_AUDIO_ONLY
         pendingEndAndAnswerFallback?.let { mainHandler.removeCallbacks(it) }
         pendingEndAndAnswerFallback = null
 
         val ringingCall = target.second
         if (isRingingState(ringingCall.state)) {
             try {
-                ringingCall.answer(VideoProfile.STATE_AUDIO_ONLY)
+                ringingCall.answer(answerVideoState)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to answer waiting call after disconnect: ${e.message}")
             }
@@ -512,6 +528,7 @@ class GlyphInCallService : InCallService() {
     private var pendingAutoRecordGeneration: Long = 0L
     private var recordingOwnerCall: Call? = null
     private var pendingEndAndAnswerTarget: Pair<Call, Call>? = null
+    private var pendingEndAndAnswerVideoState: Int = VideoProfile.STATE_AUDIO_ONLY
     private var pendingEndAndAnswerFallback: Runnable? = null
     @Volatile
     private var pendingMicFgsForRecording: Boolean = false
@@ -747,7 +764,12 @@ class GlyphInCallService : InCallService() {
         val number = handle?.schemeSpecificPart ?: getString(R.string.in_call_unknown)
         val contactName = ContactLookup.peekName(number)
         val title = contactName ?: number
-        val text = if (contactName != null) getString(R.string.notif_incoming_call_from, number) else getString(R.string.in_call_incoming)
+        val incomingDefaultText = if (CallVideoController.isVideoCall(call)) {
+            getString(R.string.in_call_incoming_video)
+        } else {
+            getString(R.string.in_call_incoming)
+        }
+        val text = if (contactName != null) getString(R.string.notif_incoming_call_from, number) else incomingDefaultText
 
         val contentIntent = inCallContentPendingIntent()
         val answerPending = inCallAnswerPendingIntent()
@@ -1131,6 +1153,8 @@ class GlyphInCallService : InCallService() {
         if (isRingingState(state)) {
             val text = if (title != number) {
                 getString(R.string.notif_incoming_call_from, number)
+            } else if (CallVideoController.isVideoCall(call)) {
+                getString(R.string.in_call_incoming_video)
             } else {
                 getString(R.string.in_call_incoming)
             }
@@ -1368,6 +1392,7 @@ class GlyphInCallService : InCallService() {
         }
         autoRecordAttemptedCalls.remove(call)
         manualRecordArmedCalls.remove(call)
+        autoSpeakerVideoCalls.remove(call)
 
         if (pendingAutoRecordTargetCall === call) {
             pendingAutoRecordRunnable?.let { mainHandler.removeCallbacks(it) }
@@ -1632,6 +1657,37 @@ class GlyphInCallService : InCallService() {
         override fun onConferenceableCallsChanged(call: Call, conferenceableCalls: MutableList<Call>) {
             notifyCallsChanged()
         }
+
+        override fun onVideoCallChanged(call: Call, videoCall: InCallService.VideoCall?) {
+            if (call === currentCall) {
+                maybeAutoSpeakerForVideo(call)
+                pushCallStateToFlutter()
+                refreshForegroundNotification()
+            }
+            notifyCallsChanged()
+        }
+    }
+
+    private fun maybeAutoSpeakerForVideo(call: Call) {
+        if (!CallVideoController.isVideoCall(call)) return
+        if (call.state != Call.STATE_DIALING &&
+            call.state != Call.STATE_CONNECTING &&
+            call.state != Call.STATE_ACTIVE
+        ) {
+            return
+        }
+        if (!autoSpeakerVideoCalls.add(call)) return
+        val audioState = latestAudioState ?: callAudioState ?: return
+        val current = audioState.route
+        if (current == CallAudioState.ROUTE_EARPIECE &&
+            (audioState.supportedRouteMask and CallAudioState.ROUTE_SPEAKER) != 0
+        ) {
+            try {
+                setAudioRoute(CallAudioState.ROUTE_SPEAKER)
+            } catch (e: Exception) {
+                Log.w(TAG, "Auto speaker route for video failed: ${e.message}")
+            }
+        }
     }
 
     override fun onSilenceRinger() {
@@ -1680,6 +1736,7 @@ class GlyphInCallService : InCallService() {
             Call.STATE_DIALING -> {
                 Log.d(TAG, "handleCallState: state=$state -> lightsOnOutgoing")
                 sendGlyphCommand("lightsOnOutgoing")
+                maybeAutoSpeakerForVideo(call)
             }
             Call.STATE_RINGING -> {
                 Log.d(TAG, "handleCallState: state=$state -> lightsOnIncoming")
@@ -1689,6 +1746,7 @@ class GlyphInCallService : InCallService() {
             Call.STATE_ACTIVE -> {
                 Log.d(TAG, "handleCallState: state=$state -> lightsOnActiveCall")
                 sendGlyphCommand("lightsOnActiveCall")
+                maybeAutoSpeakerForVideo(call)
                 if (call !in autoRecordAttemptedCalls && !CallRecorder.isRecording) {
                     val number = call.details?.handle?.schemeSpecificPart ?: ""
                     pendingAutoRecordRunnable?.let { mainHandler.removeCallbacks(it) }
