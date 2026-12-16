@@ -37,9 +37,9 @@ object AdbRecorderDaemon {
         }
 
         val service = ShizukuCallRecorderService()
-        val sysCtx = obtainSystemContext()
-        if (sysCtx == null) {
-            val msg = "Unable to obtain system Context in uid=${Process.myUid()}"
+        val callerCtx = service.resolveCaptureContext()
+        if (callerCtx == null) {
+            val msg = "Unable to obtain shell Context in uid=${Process.myUid()}"
             Log.e(TAG, msg)
             System.err.println(msg)
             return
@@ -51,7 +51,7 @@ object AdbRecorderDaemon {
         }
 
         val reply = try {
-            sysCtx.contentResolver.call(
+            callerCtx.contentResolver.call(
                 authorityUri,
                 LocalAdbBridgeProvider.METHOD_REGISTER_BINDER,
                 token,
@@ -74,22 +74,5 @@ object AdbRecorderDaemon {
         Log.i(TAG, "Daemon active (uid=${Process.myUid()}) for $targetPackage")
         System.err.println("Daemon active uid=${Process.myUid()}")
         Looper.loop()
-    }
-
-    private fun obtainSystemContext(): Context? {
-        return try {
-            val atClass = Class.forName("android.app.ActivityThread")
-            val currentAt = atClass.getDeclaredMethod("currentActivityThread").apply { isAccessible = true }
-            var at = currentAt.invoke(null)
-            if (at == null) {
-                val sysMain = atClass.getDeclaredMethod("systemMain").apply { isAccessible = true }
-                at = sysMain.invoke(null)
-            }
-            val getSysCtx = atClass.getDeclaredMethod("getSystemContext").apply { isAccessible = true }
-            getSysCtx.invoke(at) as? Context
-        } catch (t: Throwable) {
-            Log.e(TAG, "obtainSystemContext failed: ${t.message}")
-            null
-        }
     }
 }

@@ -330,7 +330,7 @@ class ShizukuCallRecorderService : ICallAudioCaptureService.Stub {
      * `AttributionSourceState` cleanly on Android 12–17.
      */
     @Synchronized
-    private fun resolveCaptureContext(): Context? {
+    internal fun resolveCaptureContext(): Context? {
         cachedShellContext?.let { return it }
 
         val myUid = Process.myUid()
