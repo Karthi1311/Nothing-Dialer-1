@@ -9,8 +9,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Required to use InCallService as Default Dialer -->
     <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
-    <!-- Read call state/log for monitoring outgoing calls -->
+    <!-- Read/write call log for history viewing and selected deletion -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <!-- Place phone calls from the dial pad -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <!-- Read phone state (fallback monitoring) -->
@@ -299,6 +300,7 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:excludeFromRecents="true"
+            android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:theme="@style/InCallTheme" />
 
@@ -333,6 +335,10 @@
 
         <receiver
             android:name=".CallActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".adb.AdbPairingReceiver"
             android:exported="false" />
 
         <receiver

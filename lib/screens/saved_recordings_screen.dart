@@ -18,9 +18,15 @@ import '../widgets/dialer_font_scope.dart';
 import '../widgets/inline_call_player.dart';
 
 /// Dedicated screen listing all saved call recordings (app-private & legacy),
-/// with search, contact matching, inline audio playback, sharing, and deletion.
+/// including a dedicated Deleted logs view so recordings from deleted call
+/// history remain preserved until the user listens to or clears them.
 class SavedRecordingsScreen extends StatefulWidget {
-  const SavedRecordingsScreen({super.key});
+  final RecordingLibraryFilter initialFilter;
+
+  const SavedRecordingsScreen({
+    super.key,
+    this.initialFilter = RecordingLibraryFilter.all,
+  });
 
   @override
   State<SavedRecordingsScreen> createState() => _SavedRecordingsScreenState();
@@ -59,16 +65,19 @@ class _SavedRecordingsScreenState extends State<SavedRecordingsScreen>
   final TextEditingController _searchController = TextEditingController();
 
   bool _loading = true;
+  bool _clearingDeleted = false;
   bool _hasAudioPermission = false;
   bool _promptedPermissionThisSession = false;
   bool _searchVisible = false;
   String _searchQuery = '';
   String? _expandedPath;
+  late RecordingLibraryFilter _filter;
   List<_ResolvedRecording> _allRecordings = const [];
 
   @override
   void initState() {
     super.initState();
+    _filter = widget.initialFilter;
     WidgetsBinding.instance.addObserver(this);
     main_app.recordingsRefreshTickNotifier.addListener(_onRecordingsTick);
     _loadRecordings(allowPermissionPrompt: true);
@@ -122,8 +131,7 @@ class _SavedRecordingsScreenState extends State<SavedRecordingsScreen>
 
       final l10n = AppLocalizations.of(context);
       final resolved = raw.map((rec) {
-        final hasNumber =
-            rec.number.isNotEmpty && rec.number != 'Unknown';
+        final hasNumber = rec.number.isNotEmpty && rec.number != 'Unknown';
         final contact = hasNumber ? findContactByPhone(rec.number) : null;
         final contactName = contact?.displayName.trim() ?? '';
         final display = contactName.isNotEmpty
@@ -213,11 +221,76 @@ class _SavedRecordingsScreenState extends State<SavedRecordingsScreen>
     }
   }
 
+  Future<void> _confirmAndClearDeletedLogs() async {
+    final deletedLogItems =
+        _allRecordings.where((r) => r.item.isDeletedLog).toList();
+    if (deletedLogItems.isEmpty || _clearingDeleted) return;
+
+    final l10n = AppLocalizations.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cs.surfaceContainerHighest,
+        title: Text(
+          l10n.recordingsClearDeletedConfirmTitle,
+          style: TextStyle(color: cs.onSurface),
+        ),
+        content: Text(
+          l10n.recordingsClearDeletedConfirmBody(deletedLogItems.length),
+          style: TextStyle(color: cs.onSurfaceVariant),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              l10n.recordingsClearDeletedAction,
+              style: const TextStyle(color: Color(0xFFFF453A)),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _clearingDeleted = true);
+    final outcome = await RecordingLibraryService.clearDeletedLogRecordings();
+    if (!mounted) return;
+    setState(() => _clearingDeleted = false);
+    if (outcome.deletedCount > 0) {
+      main_app.recordingsRefreshTickNotifier.value++;
+      await _loadRecordings(allowPermissionPrompt: false);
+    } else if (outcome.failedCount > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.recordingsDeleteFailed),
+          backgroundColor: cs.surfaceContainerHighest,
+        ),
+      );
+    }
+  }
+
   List<_ResolvedRecording> _filteredRecordings() {
+    Iterable<_ResolvedRecording> items = _allRecordings;
+    switch (_filter) {
+      case RecordingLibraryFilter.all:
+        break;
+      case RecordingLibraryFilter.active:
+        items = items.where((r) => !r.item.isDeletedLog);
+        break;
+      case RecordingLibraryFilter.deletedLogs:
+        items = items.where((r) => r.item.isDeletedLog);
+        break;
+    }
+
     final q = _searchQuery.trim().toLowerCase();
-    if (q.isEmpty) return _allRecordings;
+    if (q.isEmpty) return items.toList();
     final qDigits = RecordingLibraryService.digitsOnly(q);
-    return _allRecordings.where((r) {
+    return items.where((r) {
       if (r.displayName.toLowerCase().contains(q)) return true;
       if (r.item.number.toLowerCase().contains(q)) return true;
       if (qDigits.isNotEmpty &&
@@ -266,7 +339,51 @@ class _SavedRecordingsScreenState extends State<SavedRecordingsScreen>
     if (sizeLabel.isNotEmpty) {
       parts.add(sizeLabel);
     }
+    if (rec.isDeletedLog && _filter == RecordingLibraryFilter.all) {
+      parts.add(l10n.recordingsDeletedLogHint);
+    }
     return parts.join(' · ');
+  }
+
+  Widget _buildFilterStrip(AppLocalizations l10n) {
+    final allCount = _allRecordings.length;
+    final activeCount = _allRecordings.where((r) => !r.item.isDeletedLog).length;
+    final deletedCount = _allRecordings.where((r) => r.item.isDeletedLog).length;
+
+    final chips = <(RecordingLibraryFilter, String, int)>[
+      (RecordingLibraryFilter.all, l10n.recordingsFilterAll, allCount),
+      (RecordingLibraryFilter.active, l10n.recordingsFilterCallLogs, activeCount),
+      (
+        RecordingLibraryFilter.deletedLogs,
+        l10n.recordingsFilterDeletedLogs,
+        deletedCount,
+      ),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Row(
+        children: [
+          for (final (value, label, count) in chips)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text('$label ($count)'),
+                selected: _filter == value,
+                onSelected: (_) {
+                  setState(() {
+                    _filter = value;
+                    _expandedPath = null;
+                  });
+                },
+                visualDensity: VisualDensity.compact,
+                showCheckmark: false,
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _buildPermissionBanner(AppLocalizations l10n, ColorScheme cs) {
@@ -390,19 +507,18 @@ class _SavedRecordingsScreenState extends State<SavedRecordingsScreen>
                         overflow: TextOverflow.ellipsis,
                         style: context.dialerTextStyle(
                           DialerFontRole.secondary,
-                          TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                          TextStyle(
+                            color: rec.isDeletedLog
+                                ? const Color(0xFFFF9F0A)
+                                : cs.onSurfaceVariant,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
-                Icon(
-                  Icons.mic_none_rounded,
-                  size: 18,
-                  color: cs.primary,
-                ),
-                const SizedBox(width: 2),
                 Icon(
                   isExpanded
                       ? Icons.expand_less_rounded
@@ -434,6 +550,10 @@ class _SavedRecordingsScreenState extends State<SavedRecordingsScreen>
     final locale = Localizations.localeOf(context).toString();
     final filtered = _filteredRecordings();
     final rows = _buildFlattenedRows(l10n, locale, filtered);
+    final deletedCount = _allRecordings.where((r) => r.item.isDeletedLog).length;
+    final titleText = _filter == RecordingLibraryFilter.deletedLogs
+        ? l10n.deletedLogRecordingsTitle
+        : l10n.savedRecordingsTitle;
 
     return DialerFontScope(
       surface: DialerFontSurface.callHistory,
@@ -450,7 +570,9 @@ class _SavedRecordingsScreenState extends State<SavedRecordingsScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                l10n.savedRecordingsTitle,
+                titleText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: context.dialerTextStyle(
                   DialerFontRole.pageTitle,
                   TextStyle(
@@ -462,7 +584,7 @@ class _SavedRecordingsScreenState extends State<SavedRecordingsScreen>
               ),
               if (!_loading)
                 Text(
-                  l10n.recordingsCount(_allRecordings.length),
+                  l10n.recordingsCount(filtered.length),
                   style: context.dialerTextStyle(
                     DialerFontRole.secondary,
                     TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
@@ -471,6 +593,20 @@ class _SavedRecordingsScreenState extends State<SavedRecordingsScreen>
             ],
           ),
           actions: [
+            if (_filter == RecordingLibraryFilter.deletedLogs &&
+                deletedCount > 0)
+              TextButton.icon(
+                onPressed: _clearingDeleted ? null : _confirmAndClearDeletedLogs,
+                icon: const Icon(
+                  Icons.delete_sweep_outlined,
+                  size: 18,
+                  color: Color(0xFFFF453A),
+                ),
+                label: Text(
+                  l10n.recordingsClearDeletedAction,
+                  style: const TextStyle(color: Color(0xFFFF453A)),
+                ),
+              ),
             IconButton(
               icon: Icon(
                 _searchVisible ? Icons.close_rounded : Icons.search_rounded,
@@ -515,6 +651,7 @@ class _SavedRecordingsScreenState extends State<SavedRecordingsScreen>
                   ),
                 ),
               ),
+            if (!_loading) _buildFilterStrip(l10n),
             if (!_loading && !_hasAudioPermission)
               _buildPermissionBanner(l10n, cs),
             Expanded(
@@ -532,7 +669,9 @@ class _SavedRecordingsScreenState extends State<SavedRecordingsScreen>
                         child: Text(
                           _searchQuery.trim().isNotEmpty
                               ? l10n.recordingsNoMatches
-                              : l10n.recordingsEmpty,
+                              : (_filter == RecordingLibraryFilter.deletedLogs
+                                    ? l10n.recordingsDeletedLogsEmpty
+                                    : l10n.recordingsEmpty),
                           textAlign: TextAlign.center,
                           style: context.dialerTextStyle(
                             DialerFontRole.secondary,

@@ -1666,6 +1666,17 @@ class AppLocalizationsTe extends AppLocalizations {
   String get aboutRepositoryHost => 'github.com/rkvishwa/Nothing-Dialer-1';
 
   @override
+  String get aboutCreditsTitle => 'Creator & contributors';
+
+  @override
+  String get aboutCreditsSubtitle =>
+      'Created by rkvishwa · Contributions by Bala';
+
+  @override
+  String get aboutContributorRepo =>
+      'Fork: github.com/Karthi1311/Nothing-Dialer-1';
+
+  @override
   String get aboutCouldNotOpenLink => 'లింక్‌ని తెరవడం సాధ్యపడలేదు';
 
   @override
@@ -2144,11 +2155,15 @@ class AppLocalizationsTe extends AppLocalizations {
   String get adbEngineActionOpenSettings => 'Developer settings';
 
   @override
+  String get adbEngineActionPairNotification =>
+      'Open settings & pair in notification';
+
+  @override
   String get adbSetupSheetTitle => 'Wireless Debugging Setup';
 
   @override
   String get adbSetupSteps =>
-      '1. Open Developer options -> Wireless debugging and turn it ON.\n2. First time only: tap \"Pair device with pairing code\" (split screen or notification works well) and enter the pairing port and 6-digit code below.\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot.';
+      '1. Tap \"Open settings & pair in notification\" below to open Wireless debugging with a pairing notification at the top.\n2. Turn ON Wireless debugging, tap \"Pair device with pairing code\", then enter the 6-digit code right inside the notification (or below in split-screen).\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot.';
 
   @override
   String get adbPairingPortLabel => 'Pairing port';
@@ -2350,4 +2365,114 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get historyNoFilteredCalls => 'No matching calls in this filter';
+
+  @override
+  String get deletedLogRecordingsTitle => 'Deleted log audio records';
+
+  @override
+  String get deletedLogRecordingsSubtitle =>
+      'Audio kept from deleted call history — listen or clear';
+
+  @override
+  String get recordingsFilterAll => 'All';
+
+  @override
+  String get recordingsFilterCallLogs => 'Call logs';
+
+  @override
+  String get recordingsFilterDeletedLogs => 'Deleted logs';
+
+  @override
+  String get recordingsClearDeletedAction => 'Clear all';
+
+  @override
+  String get recordingsClearDeletedConfirmTitle =>
+      'Clear deleted log audio records?';
+
+  @override
+  String recordingsClearDeletedConfirmBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'This permanently removes $count recordings saved from deleted call history.',
+      one:
+          'This permanently removes 1 recording saved from deleted call history.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recordingsDeletedLogHint => 'From deleted call log';
+
+  @override
+  String get recordingsDeletedLogsEmpty =>
+      'No audio records from deleted call logs';
+
+  @override
+  String get historySelectCalls => 'Select calls';
+
+  @override
+  String historySelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get historySelectAll => 'Select all';
+
+  @override
+  String get historyDeselectAll => 'Clear selection';
+
+  @override
+  String historyDeleteSelectedConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count call logs?',
+      one: 'Delete 1 call log?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyDeleteSelectedConfirmBody =>
+      'Call audio recordings for deleted logs will remain saved under Settings → Deleted log audio records.';
+
+  @override
+  String historyDeletedResult(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleted $count calls',
+      one: 'Deleted 1 call',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historyDeletedWithAudioResult(int calls, int recordings) {
+    String _temp0 = intl.Intl.pluralLogic(
+      calls,
+      locale: localeName,
+      other: 'Deleted $calls calls',
+      one: 'Deleted 1 call',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      recordings,
+      locale: localeName,
+      other: '$recordings recordings saved to Deleted log audio records',
+      one: '1 recording saved to Deleted log audio records',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String recentsDeleteGroupConfirmBody(int count) {
+    return 'This entry has $count calls. Select individual calls in History or delete all $count calls. Any saved recordings remain in Settings → Deleted log audio records.';
+  }
+
+  @override
+  String recentsDeleteGroupAll(int count) {
+    return 'Delete all ($count)';
+  }
 }

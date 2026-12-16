@@ -9,6 +9,7 @@ import '../extensions/dialer_text_style.dart';
 import '../main.dart' as main_app;
 import '../services/app_font_config.dart';
 import '../services/l10n_format.dart';
+import '../services/native_call_log.dart';
 import '../services/recording_library_service.dart';
 import '../services/sim_icon_colors.dart';
 import '../widgets/dialer_font_scope.dart';
@@ -21,8 +22,14 @@ import '../widgets/sim_badge.dart';
 class CallHistoryScreen extends StatefulWidget {
   final String number;
   final String? contactName;
+  final bool initialSelectionMode;
 
-  const CallHistoryScreen({super.key, required this.number, this.contactName});
+  const CallHistoryScreen({
+    super.key,
+    required this.number,
+    this.contactName,
+    this.initialSelectionMode = false,
+  });
 
   @override
   State<CallHistoryScreen> createState() => _CallHistoryScreenState();
@@ -38,10 +45,15 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
   _HistoryFilter _filter = _HistoryFilter.all;
   bool _loading = true;
   bool _hasAudioPermission = true;
+  bool _selectionMode = false;
+  bool _deleting = false;
+  bool _modifiedCallLogs = false;
+  final Set<String> _selectedKeys = <String>{};
 
   @override
   void initState() {
     super.initState();
+    _selectionMode = widget.initialSelectionMode;
     WidgetsBinding.instance.addObserver(this);
     _loadHistory(allowPermissionPrompt: true);
   }
@@ -60,14 +72,14 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
   }
 
   String _entryKey(CallLogEntry e) =>
-      '${e.timestamp ?? 0}_${e.callType?.name ?? ""}';
+      '${e.id ?? ""}_${e.timestamp ?? 0}_${e.callType?.name ?? ""}';
 
   Map<String, CallRecordingItem> _matchRecordingsToEntries(
     List<CallLogEntry> entries,
     List<CallRecordingItem> recs,
   ) {
     final matched = <String, CallRecordingItem>{};
-    for (final rec in recs) {
+    for (final rec in recs.where((r) => !r.isDeletedLog)) {
       final recTs = rec.timestampMs;
       if (recTs <= 0) continue;
 
@@ -122,18 +134,10 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
           }
         }
       }
-      final all = await CallLog.get();
-      if (!mounted) return;
       final filtered =
-          all
-              .where(
-                (e) => RecordingLibraryService.phoneNumbersMatch(
-                  e.number,
-                  widget.number,
-                ),
-              )
-              .toList()
+          (await NativeCallLog.query(number: widget.number)).toList()
             ..sort((a, b) => (b.timestamp ?? 0).compareTo(a.timestamp ?? 0));
+      if (!mounted) return;
 
       List<CallRecordingItem> recs = const [];
       try {
@@ -145,10 +149,12 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
       final matched = _matchRecordingsToEntries(filtered, recs);
 
       if (mounted) {
+        final validKeys = filtered.map(_entryKey).toSet();
         setState(() {
           _entries = filtered;
           _matchedRecordings = matched;
           _hasAudioPermission = hasAudioPerm;
+          _selectedKeys.removeWhere((k) => !validKeys.contains(k));
           if (_expandedEntryKey != null &&
               !_matchedRecordings.containsKey(_expandedEntryKey)) {
             _expandedEntryKey = null;
@@ -289,73 +295,235 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
     );
   }
 
+  List<CallLogEntry> _visibleEntries() =>
+      _entries.where((e) => _matchesFilter(e, _filter)).toList();
+
+  void _enterSelectionMode([String? initialKey]) {
+    setState(() {
+      _selectionMode = true;
+      _expandedEntryKey = null;
+      if (initialKey != null) {
+        _selectedKeys.add(initialKey);
+      }
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _selectionMode = false;
+      _selectedKeys.clear();
+    });
+  }
+
+  void _toggleSelectAllVisible(List<CallLogEntry> visible) {
+    final visibleKeys = visible.map(_entryKey).toList();
+    final allSelected =
+        visibleKeys.isNotEmpty && visibleKeys.every(_selectedKeys.contains);
+    setState(() {
+      if (allSelected) {
+        _selectedKeys.removeAll(visibleKeys);
+      } else {
+        _selectedKeys.addAll(visibleKeys);
+      }
+    });
+  }
+
+  Future<void> _confirmAndDeleteSelected() async {
+    final toDelete =
+        _entries.where((e) => _selectedKeys.contains(_entryKey(e))).toList();
+    if (toDelete.isEmpty || _deleting) return;
+
+    final l10n = AppLocalizations.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cs.surfaceContainerHighest,
+        title: Text(
+          l10n.historyDeleteSelectedConfirmTitle(toDelete.length),
+          style: TextStyle(color: cs.onSurface),
+        ),
+        content: Text(
+          l10n.historyDeleteSelectedConfirmBody,
+          style: TextStyle(color: cs.onSurfaceVariant),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              l10n.delete,
+              style: const TextStyle(color: Color(0xFFFF453A)),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deleting = true);
+    final result = await RecordingLibraryService.deleteCallLogEntries(toDelete);
+    if (!mounted) return;
+
+    setState(() {
+      _deleting = false;
+      _selectionMode = false;
+      _selectedKeys.clear();
+      if (result.deletedCount > 0) {
+        _modifiedCallLogs = true;
+      }
+    });
+
+    if (result.deletedCount > 0) {
+      if (result.archivedCount > 0) {
+        main_app.recordingsRefreshTickNotifier.value++;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            RecordingLibraryService.formatDeletedCallLogsMessage(l10n, result),
+          ),
+          backgroundColor: cs.surfaceContainerHighest,
+        ),
+      );
+      await _loadHistory();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final cs = Theme.of(context).colorScheme;
     final title = widget.contactName ?? widget.number;
+    final visible = _visibleEntries();
+    final allVisibleSelected =
+        visible.isNotEmpty &&
+        visible.every((e) => _selectedKeys.contains(_entryKey(e)));
 
     return DialerFontScope(
       surface: DialerFontSurface.callHistory,
-      child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: AppBar(
+      child: PopScope(
+        canPop: !_selectionMode,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (_selectionMode) {
+            _exitSelectionMode();
+          }
+        },
+        child: Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          elevation: 0,
-          leading: IconButton(
-            icon: Icon(
-              Icons.arrow_back,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-            onPressed: () => Navigator.pop(context),
-          ),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: context.dialerTextStyle(
-                  DialerFontRole.pageTitle,
-                  TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
+          appBar: AppBar(
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            elevation: 0,
+            leading: IconButton(
+              icon: Icon(
+                _selectionMode ? Icons.close_rounded : Icons.arrow_back,
+                color: cs.onSurface,
               ),
-              if (widget.contactName != null)
-                Text(
-                  widget.number,
-                  style: context.dialerTextStyle(
-                    DialerFontRole.secondary,
-                    TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontSize: 13,
+              onPressed: () {
+                if (_selectionMode) {
+                  _exitSelectionMode();
+                } else {
+                  Navigator.pop(context, _modifiedCallLogs);
+                }
+              },
+            ),
+            title: _selectionMode
+                ? Text(
+                    l10n.historySelectedCount(_selectedKeys.length),
+                    style: context.dialerTextStyle(
+                      DialerFontRole.pageTitle,
+                      TextStyle(
+                        color: cs.onSurface,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: context.dialerTextStyle(
+                          DialerFontRole.pageTitle,
+                          TextStyle(
+                            color: cs.onSurface,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      if (widget.contactName != null)
+                        Text(
+                          widget.number,
+                          style: context.dialerTextStyle(
+                            DialerFontRole.secondary,
+                            TextStyle(
+                              color: cs.onSurfaceVariant,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
+            actions: [
+              if (!_loading && _entries.isNotEmpty && !_selectionMode)
+                IconButton(
+                  tooltip: l10n.historySelectCalls,
+                  icon: Icon(Icons.checklist_rounded, color: cs.onSurface),
+                  onPressed: () => _enterSelectionMode(),
+                ),
+              if (_selectionMode && visible.isNotEmpty)
+                IconButton(
+                  tooltip: allVisibleSelected
+                      ? l10n.historyDeselectAll
+                      : l10n.historySelectAll,
+                  icon: Icon(
+                    allVisibleSelected
+                        ? Icons.deselect_rounded
+                        : Icons.select_all_rounded,
+                    color: cs.onSurface,
+                  ),
+                  onPressed: () => _toggleSelectAllVisible(visible),
+                ),
+              if (_selectionMode)
+                IconButton(
+                  tooltip: l10n.delete,
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    color: _selectedKeys.isEmpty
+                        ? cs.onSurfaceVariant.withValues(alpha: 0.4)
+                        : const Color(0xFFFF453A),
+                  ),
+                  onPressed: _selectedKeys.isEmpty || _deleting
+                      ? null
+                      : _confirmAndDeleteSelected,
                 ),
             ],
           ),
-        ),
-        body: _loading
-            ? Center(
-                child: CircularProgressIndicator(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  strokeWidth: 1.5,
-                ),
-              )
-            : _entries.isEmpty
-            ? Center(
-                child: Text(
-                  l10n.noCallHistoryFound,
-                  style: context.dialerTextStyle(
-                    DialerFontRole.secondary,
-                    TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+          body: _loading
+              ? Center(
+                  child: CircularProgressIndicator(
+                    color: cs.onSurface,
+                    strokeWidth: 1.5,
+                  ),
+                )
+              : _entries.isEmpty
+              ? Center(
+                  child: Text(
+                    l10n.noCallHistoryFound,
+                    style: context.dialerTextStyle(
+                      DialerFontRole.secondary,
+                      TextStyle(color: cs.onSurfaceVariant),
                     ),
                   ),
-                ),
-              )
-            : _buildHistoryBody(l10n),
+                )
+              : _buildHistoryBody(l10n),
+        ),
       ),
     );
   }
@@ -475,23 +643,54 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
 
     final key = _entryKey(entry);
     final rec = _matchedRecordings[key];
-    final isExpanded = rec != null && _expandedEntryKey == key;
+    final isSelected = _selectedKeys.contains(key);
+    final isExpanded = !_selectionMode && rec != null && _expandedEntryKey == key;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         InkWell(
-          onTap: rec == null
-              ? null
-              : () {
+          onLongPress: _selectionMode ? null : () => _enterSelectionMode(key),
+          onTap: _selectionMode
+              ? () {
                   setState(() {
-                    _expandedEntryKey = isExpanded ? null : key;
+                    if (isSelected) {
+                      _selectedKeys.remove(key);
+                    } else {
+                      _selectedKeys.add(key);
+                    }
                   });
-                },
-          child: Padding(
+                }
+              : (rec == null
+                    ? null
+                    : () {
+                        setState(() {
+                          _expandedEntryKey = isExpanded ? null : key;
+                        });
+                      }),
+          child: Container(
+            color: _selectionMode && isSelected
+                ? cs.primaryContainer.withValues(alpha: 0.25)
+                : null,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
+                if (_selectionMode) ...[
+                  Checkbox(
+                    value: isSelected,
+                    onChanged: (_) {
+                      setState(() {
+                        if (isSelected) {
+                          _selectedKeys.remove(key);
+                        } else {
+                          _selectedKeys.add(key);
+                        }
+                      });
+                    },
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 Container(
                   width: 40,
                   height: 40,
@@ -559,7 +758,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                     },
                   ),
                 ],
-                if (rec != null) ...[
+                if (!_selectionMode && rec != null) ...[
                   const SizedBox(width: 6),
                   Icon(
                     isExpanded

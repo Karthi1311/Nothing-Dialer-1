@@ -11,6 +11,7 @@ import android.content.Context
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.CallLog
 import android.speech.RecognizerIntent
 import android.provider.Settings
 import android.telecom.Call
@@ -47,6 +48,8 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_VIDEO_CALL = 1005
         const val REQUEST_AUDIO_LIBRARY_PERMISSION = 1006
         const val REQUEST_DELETE_RECORDING = 1007
+        const val REQUEST_WRITE_CALL_LOG_DELETE = 1008
+        const val REQUEST_CLEAR_DELETED_RECORDINGS = 1009
         const val EXTRA_OPEN_TAB = "open_tab"
 
         var isAppInForeground = false
@@ -102,6 +105,12 @@ class MainActivity : FlutterActivity() {
     private var voiceSearchResult: MethodChannel.Result? = null
     private var pendingAudioPermissionResult: MethodChannel.Result? = null
     private var pendingDeleteRecordingResult: MethodChannel.Result? = null
+    private var pendingDeleteRecordingFileName: String? = null
+    private var pendingClearDeletedRecordingsResult: MethodChannel.Result? = null
+    private var pendingClearDeletedFileNames: List<String> = emptyList()
+    private var pendingClearAlreadyDeletedCount: Int = 0
+    private var pendingCallLogDeleteResult: MethodChannel.Result? = null
+    private var pendingCallLogDeleteEntries: List<Map<String, Any?>> = emptyList()
     private var torchMethodChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -115,6 +124,7 @@ class MainActivity : FlutterActivity() {
         }
         extractLaunchExtras(intent)
         handleDialpadIntent(intent)
+        com.rkkvishva.nothing_dialer.adb.AdbRecorderBridge.autoReconnectIfPaired(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -122,6 +132,7 @@ class MainActivity : FlutterActivity() {
         setIntent(intent)
         extractLaunchExtras(intent)
         handleDialpadIntent(intent)
+        com.rkkvishva.nothing_dialer.adb.AdbRecorderBridge.autoReconnectIfPaired(this)
     }
 
     private fun extractLaunchExtras(intent: Intent?) {
@@ -248,6 +259,7 @@ class MainActivity : FlutterActivity() {
                                     try {
                                         pendingDeleteRecordingResult?.success(false)
                                         pendingDeleteRecordingResult = result
+                                        pendingDeleteRecordingFileName = outcome.fileName
                                         startIntentSenderForResult(
                                             outcome.intentSender,
                                             REQUEST_DELETE_RECORDING,
@@ -259,7 +271,77 @@ class MainActivity : FlutterActivity() {
                                     } catch (e: Exception) {
                                         Log.w(TAG, "Delete confirmation prompt failed: ${e.message}")
                                         pendingDeleteRecordingResult = null
+                                        pendingDeleteRecordingFileName = null
                                         result.success(false)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                "deleteCallLogs" -> {
+                    val rawEntries = call.argument<List<Map<String, Any?>>>("entries") ?: emptyList()
+                    if (rawEntries.isEmpty()) {
+                        result.success(mapOf("deletedCount" to 0, "archivedCount" to 0))
+                    } else if (ContextCompat.checkSelfPermission(
+                            this,
+                            Manifest.permission.WRITE_CALL_LOG,
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        pendingCallLogDeleteResult?.success(mapOf("deletedCount" to 0, "archivedCount" to 0))
+                        pendingCallLogDeleteResult = result
+                        pendingCallLogDeleteEntries = rawEntries
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(Manifest.permission.WRITE_CALL_LOG),
+                            REQUEST_WRITE_CALL_LOG_DELETE,
+                        )
+                    } else {
+                        performDeleteCallLogs(rawEntries, result)
+                    }
+                }
+                "clearDeletedLogRecordings" -> {
+                    val appCtx = applicationContext
+                    ioExecutor.execute {
+                        when (val outcome = CallRecorder.clearDeletedLogRecordingsWithOutcome(appCtx)) {
+                            is CallRecorder.ClearDeletedRecordingsResult.Completed -> {
+                                mainHandler.post {
+                                    result.success(
+                                        mapOf(
+                                            "deletedCount" to outcome.deletedCount,
+                                            "failedCount" to outcome.failedCount,
+                                        ),
+                                    )
+                                }
+                            }
+                            is CallRecorder.ClearDeletedRecordingsResult.NeedsConfirmation -> {
+                                mainHandler.post {
+                                    try {
+                                        pendingClearDeletedRecordingsResult?.success(
+                                            mapOf("deletedCount" to 0, "failedCount" to 0),
+                                        )
+                                        pendingClearDeletedRecordingsResult = result
+                                        pendingClearDeletedFileNames = outcome.pendingFileNames
+                                        pendingClearAlreadyDeletedCount = outcome.alreadyDeletedCount
+                                        startIntentSenderForResult(
+                                            outcome.intentSender,
+                                            REQUEST_CLEAR_DELETED_RECORDINGS,
+                                            null,
+                                            0,
+                                            0,
+                                            0,
+                                        )
+                                    } catch (e: Exception) {
+                                        Log.w(TAG, "Batch delete confirmation prompt failed: ${e.message}")
+                                        pendingClearDeletedRecordingsResult = null
+                                        pendingClearDeletedFileNames = emptyList()
+                                        pendingClearAlreadyDeletedCount = 0
+                                        result.success(
+                                            mapOf(
+                                                "deletedCount" to outcome.alreadyDeletedCount,
+                                                "failedCount" to outcome.pendingFileNames.size,
+                                            ),
+                                        )
                                     }
                                 }
                             }
@@ -297,6 +379,20 @@ class MainActivity : FlutterActivity() {
                 }
                 "openWirelessDebuggingSettings" -> {
                     result.success(AdbRecorderBridge.openWirelessDebuggingSettings(this))
+                }
+                "startAdbNotificationPairing" -> {
+                    val notifStarted = com.rkkvishva.nothing_dialer.adb.AdbPairingNotifier.startSession(this)
+                    val settingsOpened = AdbRecorderBridge.openWirelessDebuggingSettings(this)
+                    result.success(
+                        mapOf(
+                            "notificationShown" to notifStarted,
+                            "settingsOpened" to settingsOpened,
+                        ),
+                    )
+                }
+                "cancelAdbNotificationPairing" -> {
+                    com.rkkvishva.nothing_dialer.adb.AdbPairingNotifier.cancelPromptIfActive(this)
+                    result.success(true)
                 }
                 "pairAndStartAdbRecorder" -> {
                     val port = call.argument<Int>("pairingPort") ?: 0
@@ -916,8 +1012,52 @@ class MainActivity : FlutterActivity() {
                         voiceSearchResult = null
                     }
                 }
+                "getCallLogSummary" -> {
+                    val appCtx = applicationContext
+                    runOnIo(result, "CALL_LOG_SUMMARY_FAILED") {
+                        CallLogHelper.getSummary(appCtx)
+                    }
+                }
+                "queryCallLogs" -> {
+                    val number = (call.arguments as? Map<*, *>)?.get("number") as? String
+                    val limit = ((call.arguments as? Map<*, *>)?.get("limit") as? Number)?.toInt()
+                    val appCtx = applicationContext
+                    runOnIo(result, "CALL_LOG_QUERY_FAILED") {
+                        CallLogHelper.query(appCtx, numberFilter = number, limit = limit)
+                    }
+                }
+                "getVoiceMailNumber" -> {
+                    val simIndex = ((call.arguments as? Map<*, *>)?.get("simIndex") as? Number)?.toInt()
+                    val appCtx = applicationContext
+                    runOnIo(result, "VOICEMAIL_LOOKUP_FAILED") {
+                        resolveVoiceMailNumber(appCtx, simIndex)
+                    }
+                }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun resolveVoiceMailNumber(context: Context, simIndex: Int?): String? {
+        try {
+            val tm = context.getSystemService(TELECOM_SERVICE) as TelecomManager
+            val accounts = tm.callCapablePhoneAccounts
+            val idx = simIndex ?: DefaultSimResolver.resolveSimIndexForOutgoing(context)
+            val handle = accounts.getOrNull(idx) ?: accounts.firstOrNull()
+            if (handle != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val vm = tm.getVoiceMailNumber(handle)
+                if (!vm.isNullOrBlank()) return vm.trim()
+            }
+        } catch (_: SecurityException) {
+        } catch (_: Exception) {
+        }
+        return try {
+            val telephony = context.getSystemService(TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+            telephony?.voiceMailNumber?.trim()?.takeIf { it.isNotEmpty() }
+        } catch (_: SecurityException) {
+            null
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -1189,6 +1329,57 @@ class MainActivity : FlutterActivity() {
                 pendingAudioPermissionResult?.success(granted || CallRecorder.hasAudioLibraryPermission(this))
                 pendingAudioPermissionResult = null
             }
+            REQUEST_WRITE_CALL_LOG_DELETE -> {
+                val res = pendingCallLogDeleteResult
+                val entries = pendingCallLogDeleteEntries
+                pendingCallLogDeleteResult = null
+                pendingCallLogDeleteEntries = emptyList()
+                val granted = grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+                if (res != null) {
+                    if (granted) {
+                        performDeleteCallLogs(entries, res)
+                    } else {
+                        res.success(mapOf("deletedCount" to 0, "archivedCount" to 0))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun performDeleteCallLogs(
+        entries: List<Map<String, Any?>>,
+        result: MethodChannel.Result,
+    ) {
+        val appCtx = applicationContext
+        ioExecutor.execute {
+            val archivedCount = CallRecorder.archiveRecordingsForDeletedLogs(appCtx, entries)
+            val ids = entries
+                .mapNotNull { it["id"]?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }
+                .distinct()
+            var deletedCount = 0
+            if (ids.isNotEmpty()) {
+                for (chunk in ids.chunked(100)) {
+                    val placeholders = chunk.joinToString(",") { "?" }
+                    try {
+                        deletedCount += appCtx.contentResolver.delete(
+                            CallLog.Calls.CONTENT_URI,
+                            "${CallLog.Calls._ID} IN ($placeholders)",
+                            chunk.toTypedArray(),
+                        )
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed deleting call log chunk: ${e.message}", e)
+                    }
+                }
+            }
+            mainHandler.post {
+                result.success(
+                    mapOf(
+                        "deletedCount" to deletedCount,
+                        "archivedCount" to archivedCount,
+                    ),
+                )
+            }
         }
     }
 
@@ -1260,8 +1451,32 @@ class MainActivity : FlutterActivity() {
             }
             voiceSearchResult = null
         } else if (requestCode == REQUEST_DELETE_RECORDING) {
+            if (resultCode == RESULT_OK) {
+                val fileName = pendingDeleteRecordingFileName
+                if (!fileName.isNullOrEmpty()) {
+                    ioExecutor.execute {
+                        CallRecorder.removeDeletedLogMetadata(applicationContext, listOf(fileName))
+                    }
+                }
+            }
+            pendingDeleteRecordingFileName = null
             pendingDeleteRecordingResult?.success(resultCode == RESULT_OK)
             pendingDeleteRecordingResult = null
+        } else if (requestCode == REQUEST_CLEAR_DELETED_RECORDINGS) {
+            val res = pendingClearDeletedRecordingsResult
+            val fileNames = pendingClearDeletedFileNames
+            val alreadyDeleted = pendingClearAlreadyDeletedCount
+            pendingClearDeletedRecordingsResult = null
+            pendingClearDeletedFileNames = emptyList()
+            pendingClearAlreadyDeletedCount = 0
+            if (resultCode == RESULT_OK) {
+                ioExecutor.execute {
+                    CallRecorder.removeDeletedLogMetadata(applicationContext, fileNames)
+                }
+                res?.success(mapOf("deletedCount" to (alreadyDeleted + fileNames.size), "failedCount" to 0))
+            } else {
+                res?.success(mapOf("deletedCount" to alreadyDeleted, "failedCount" to fileNames.size))
+            }
         }
     }
 
@@ -1296,6 +1511,13 @@ class MainActivity : FlutterActivity() {
         pendingAudioPermissionResult = null
         pendingDeleteRecordingResult?.success(false)
         pendingDeleteRecordingResult = null
+        pendingDeleteRecordingFileName = null
+        pendingClearDeletedRecordingsResult?.success(mapOf("deletedCount" to 0, "failedCount" to 0))
+        pendingClearDeletedRecordingsResult = null
+        pendingClearDeletedFileNames = emptyList()
+        pendingCallLogDeleteResult?.success(mapOf("deletedCount" to 0, "archivedCount" to 0))
+        pendingCallLogDeleteResult = null
+        pendingCallLogDeleteEntries = emptyList()
         try {
             super.onDestroy()
         } catch (e: IllegalArgumentException) {

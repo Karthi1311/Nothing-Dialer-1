@@ -665,10 +665,12 @@ class GlyphInCallService : InCallService() {
         callCallbacks[call] = callback
         call.registerCallback(callback)
 
-        if (!com.rkkvishva.nothing_dialer.adb.AdbRecorderBridge.isReady() &&
-            ShizukuRecorderBridge.isReady()
-        ) {
-            ShizukuRecorderBridge.warmUpAsync(this)
+        if (!com.rkkvishva.nothing_dialer.adb.AdbRecorderBridge.isReady()) {
+            if (ShizukuRecorderBridge.isReady()) {
+                ShizukuRecorderBridge.warmUpAsync(this)
+            } else {
+                com.rkkvishva.nothing_dialer.adb.AdbRecorderBridge.autoReconnectIfPaired(this)
+            }
         }
 
         if (isRingingState(call.state)) {

@@ -1,7 +1,30 @@
+import 'package:call_log/call_log.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:nothing_dialer/l10n/app_localizations.dart';
 import 'package:permission_handler/permission_handler.dart';
+
+enum RecordingLibraryFilter { all, active, deletedLogs }
+
+class CallLogDeleteResult {
+  final int deletedCount;
+  final int archivedCount;
+
+  const CallLogDeleteResult({
+    required this.deletedCount,
+    required this.archivedCount,
+  });
+}
+
+class ClearDeletedRecordingsOutcome {
+  final int deletedCount;
+  final int failedCount;
+
+  const ClearDeletedRecordingsOutcome({
+    required this.deletedCount,
+    required this.failedCount,
+  });
+}
 
 /// Metadata for a saved call recording returned by the native bridge.
 class CallRecordingItem {
@@ -11,6 +34,8 @@ class CallRecordingItem {
   final int timestampMs;
   final int fileSizeBytes;
   final int durationMs;
+  final bool isDeletedLog;
+  final int deletedAtMs;
 
   const CallRecordingItem({
     required this.fileName,
@@ -19,6 +44,8 @@ class CallRecordingItem {
     required this.timestampMs,
     required this.fileSizeBytes,
     required this.durationMs,
+    this.isDeletedLog = false,
+    this.deletedAtMs = 0,
   });
 
   factory CallRecordingItem.fromMap(Map<dynamic, dynamic> raw) {
@@ -33,6 +60,8 @@ class CallRecordingItem {
       ),
       fileSizeBytes: (raw['fileSize'] as num?)?.toInt() ?? 0,
       durationMs: (raw['durationMs'] as num?)?.toInt() ?? 0,
+      isDeletedLog: raw['isDeletedLog'] == true,
+      deletedAtMs: (raw['deletedAt'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -106,6 +135,57 @@ class RecordingLibraryService {
     }
   }
 
+  /// Archives matching audio recordings into deleted-log storage, then deletes
+  /// ONLY the selected call log entries by exact `_ID` without touching audio.
+  static Future<CallLogDeleteResult> deleteCallLogEntries(
+    List<CallLogEntry> entries,
+  ) async {
+    final payload = <Map<String, dynamic>>[];
+    for (final e in entries) {
+      final id = e.id?.trim() ?? '';
+      if (id.isEmpty) continue;
+      payload.add({
+        'id': id,
+        'number': e.number ?? '',
+        'timestampMs': e.timestamp ?? 0,
+        'durationSec': e.duration ?? 0,
+      });
+    }
+    if (payload.isEmpty) {
+      return const CallLogDeleteResult(deletedCount: 0, archivedCount: 0);
+    }
+    try {
+      final res = await channel.invokeMapMethod<String, dynamic>(
+        'deleteCallLogs',
+        {'entries': payload},
+      );
+      return CallLogDeleteResult(
+        deletedCount: (res?['deletedCount'] as num?)?.toInt() ?? 0,
+        archivedCount: (res?['archivedCount'] as num?)?.toInt() ?? 0,
+      );
+    } catch (_) {
+      return const CallLogDeleteResult(deletedCount: 0, archivedCount: 0);
+    }
+  }
+
+  static Future<ClearDeletedRecordingsOutcome>
+  clearDeletedLogRecordings() async {
+    try {
+      final res = await channel.invokeMapMethod<String, dynamic>(
+        'clearDeletedLogRecordings',
+      );
+      return ClearDeletedRecordingsOutcome(
+        deletedCount: (res?['deletedCount'] as num?)?.toInt() ?? 0,
+        failedCount: (res?['failedCount'] as num?)?.toInt() ?? 0,
+      );
+    } catch (_) {
+      return const ClearDeletedRecordingsOutcome(
+        deletedCount: 0,
+        failedCount: 0,
+      );
+    }
+  }
+
   /// Extracts call-start local epoch ms encoded in `REC_<number>_YYYYMMDD_HHMMSS.m4a`.
   static int parseFilenameTimestampMs(String fileName) {
     final m = _filenameTsRegex.firstMatch(fileName);
@@ -117,6 +197,19 @@ class RecordingLibraryService {
       '${t.substring(0, 2)}:${t.substring(2, 4)}:${t.substring(4, 6)}',
     );
     return dt?.millisecondsSinceEpoch ?? 0;
+  }
+
+  static String formatDeletedCallLogsMessage(
+    AppLocalizations l10n,
+    CallLogDeleteResult result,
+  ) {
+    if (result.archivedCount > 0) {
+      return l10n.historyDeletedWithAudioResult(
+        result.deletedCount,
+        result.archivedCount,
+      );
+    }
+    return l10n.historyDeletedResult(result.deletedCount);
   }
 
   static String digitsOnly(String? number) =>

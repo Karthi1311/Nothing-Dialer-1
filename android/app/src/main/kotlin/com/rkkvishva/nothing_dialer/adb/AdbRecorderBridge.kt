@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import com.rkkvishva.nothing_dialer.R
@@ -17,6 +18,7 @@ import java.net.InetAddress
 import java.security.SecureRandom
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Manages built-in Android 11+ Wireless Debugging (`adb pair` + `adb connect`) and launches
@@ -46,6 +48,13 @@ object AdbRecorderBridge {
     var discoveredConnectPort: Int? = null
         private set
 
+    private val autoReconnectInFlight = AtomicBoolean(false)
+
+    @Volatile
+    private var lastAutoReconnectAttemptElapsedMs: Long = 0L
+
+    private const val AUTO_RECONNECT_COOLDOWN_MS = 15_000L
+
     fun isSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
     fun isReady(): Boolean = LocalAdbBridgeProvider.getService() != null
@@ -73,7 +82,11 @@ object AdbRecorderBridge {
                     AdbMdns.SERVICE_TYPE_TLS_PAIRING,
                 ) { _: InetAddress?, port: Int ->
                     if (port > 0) {
+                        val changed = discoveredPairingPort != port
                         discoveredPairingPort = port
+                        if (changed) {
+                            mainHandler.post { AdbPairingNotifier.refreshIfActive(appCtx) }
+                        }
                     }
                 }.also { it.start() }
             } catch (t: Throwable) {
@@ -116,6 +129,26 @@ object AdbRecorderBridge {
             "adbPairingPort" to discoveredPairingPort,
             "adbConnectPort" to discoveredConnectPort,
         )
+    }
+
+    fun wirelessDebuggingIntent(context: Context): Intent {
+        val candidates = listOf(
+            Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS"),
+            Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS),
+        )
+        val pm = context.packageManager
+        for (intent in candidates) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                if (pm.resolveActivity(intent, 0) != null) {
+                    return intent
+                }
+            } catch (_: Exception) {}
+        }
+        return Intent(Settings.ACTION_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
 
     fun openWirelessDebuggingSettings(context: Context): Boolean {
@@ -211,6 +244,38 @@ object AdbRecorderBridge {
             LocalAdbBridgeProvider.stopDaemon()
             if (callback != null) {
                 mainHandler.post { callback() }
+            }
+        }
+    }
+
+    /**
+     * Silently re-launches [AdbRecorderDaemon] after an app process restart if
+     * the device was previously paired and Wireless Debugging is currently reachable.
+     */
+    fun autoReconnectIfPaired(context: Context) {
+        if (!isSupported() || isReady()) return
+        val appCtx = context.applicationContext
+        if (!isPairedPreviously(appCtx)) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastAutoReconnectAttemptElapsedMs < AUTO_RECONNECT_COOLDOWN_MS) return
+        if (!autoReconnectInFlight.compareAndSet(false, true)) return
+        lastAutoReconnectAttemptElapsedMs = now
+
+        executor.execute {
+            try {
+                if (!isReady()) {
+                    val mgr = AdbConnectionManagerImpl.getInstance(appCtx)
+                    val err = connectAndLaunchDaemon(appCtx, mgr, null)
+                    if (err != null) {
+                        Log.d(TAG, "Auto-reconnect skipped/unavailable: $err")
+                    } else {
+                        Log.i(TAG, "Auto-reconnected UID-2000 ADB capture daemon")
+                    }
+                }
+            } catch (t: Throwable) {
+                Log.d(TAG, "Auto-reconnect failed: ${t.message}")
+            } finally {
+                autoReconnectInFlight.set(false)
             }
         }
     }

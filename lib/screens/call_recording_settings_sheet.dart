@@ -11,6 +11,7 @@ import '../extensions/dialer_text_style.dart';
 import '../services/app_font_config.dart';
 import '../services/contact_by_phone.dart';
 import '../services/contacts_cache.dart';
+import '../services/recording_library_service.dart';
 import '../widgets/settings_picker_sheet.dart';
 import 'saved_recordings_screen.dart';
 
@@ -246,7 +247,13 @@ class _CallRecordingSettingsSheetState
     await _refreshEngineStatus();
   }
 
-  Future<void> _openAdbSetupDialog({String? initialError}) async {
+  Future<void> _openAdbSetupDialog({
+    String? initialError,
+    bool launchNotificationFlow = false,
+  }) async {
+    if (launchNotificationFlow) {
+      unawaited(_launchNotificationPairing());
+    }
     final started = await showDialog<bool>(
       context: context,
       builder: (_) => _AdbSetupDialog(
@@ -255,6 +262,11 @@ class _CallRecordingSettingsSheetState
         initialError: initialError,
       ),
     );
+    if (started != true) {
+      await _recChannel
+          .invokeMethod('cancelAdbNotificationPairing')
+          .catchError((_) {});
+    }
     await _refreshEngineStatus();
     if (started == true && mounted) {
       final l10n = AppLocalizations.of(context);
@@ -262,6 +274,13 @@ class _CallRecordingSettingsSheetState
         context,
       ).showSnackBar(SnackBar(content: Text(l10n.adbStartedTurnOffHint)));
     }
+  }
+
+  Future<void> _launchNotificationPairing() async {
+    try {
+      await Permission.notification.request();
+      await _recChannel.invokeMethod('startAdbNotificationPairing');
+    } catch (_) {}
   }
 
   Widget _buildEngineCard({
@@ -367,7 +386,7 @@ class _CallRecordingSettingsSheetState
       icon: Icons.usb_outlined,
       label: l10n.adbEngineStatusSetup,
       actionLabel: l10n.adbEngineActionSetup,
-      onAction: () => _openAdbSetupDialog(),
+      onAction: () => _openAdbSetupDialog(launchNotificationFlow: true),
       showRefresh: true,
     );
   }
@@ -592,6 +611,38 @@ class _CallRecordingSettingsSheetState
                   context,
                   MaterialPageRoute(
                     builder: (_) => const SavedRecordingsScreen(),
+                  ),
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: ListTile(
+              dense: true,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              tileColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+              leading: Icon(
+                Icons.restore_from_trash_outlined,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              title: Text(
+                l10n.deletedLogRecordingsTitle,
+                style: context.dialerTextStyle(
+                  DialerFontRole.primary,
+                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const SavedRecordingsScreen(
+                      initialFilter: RecordingLibraryFilter.deletedLogs,
+                    ),
                   ),
                 );
               },
@@ -1046,6 +1097,11 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
         'getRecordingEngineStatus',
       );
       if (!mounted || raw == null) return;
+      if (raw['adbReady'] == true) {
+        _pollTimer?.cancel();
+        Navigator.pop(context, true);
+        return;
+      }
       final pairPort = (raw['adbPairingPort'] as num?)?.toInt();
       final connPort = (raw['adbConnectPort'] as num?)?.toInt();
       setState(() {
@@ -1061,9 +1117,10 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
     } catch (_) {}
   }
 
-  Future<void> _openDevSettings() async {
+  Future<void> _openDevSettingsWithNotification() async {
     try {
-      await widget.channel.invokeMethod('openWirelessDebuggingSettings');
+      await Permission.notification.request();
+      await widget.channel.invokeMethod('startAdbNotificationPairing');
     } catch (_) {}
   }
 
@@ -1166,10 +1223,10 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
               ),
             ),
             const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _openDevSettings,
-              icon: const Icon(Icons.settings_outlined, size: 18),
-              label: Text(l10n.adbEngineActionOpenSettings),
+            FilledButton.tonalIcon(
+              onPressed: _openDevSettingsWithNotification,
+              icon: const Icon(Icons.notifications_active_outlined, size: 18),
+              label: Text(l10n.adbEngineActionPairNotification),
             ),
             if (_error != null) ...[
               const SizedBox(height: 10),

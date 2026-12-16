@@ -691,6 +691,9 @@
   "aboutDescription": "Nothing Dialer is open source. If you are a developer, you are welcome to explore the code and contribute.",
   "aboutViewSource": "View on GitHub",
   "aboutRepositoryHost": "github.com/rkvishwa/Nothing-Dialer-1",
+  "aboutCreditsTitle": "Creator & contributors",
+  "aboutCreditsSubtitle": "Created by rkvishwa · Contributions by Bala",
+  "aboutContributorRepo": "Fork: github.com/Karthi1311/Nothing-Dialer-1",
   "aboutCouldNotOpenLink": "Could not open link",
   "reviewSection": "Review",
   "reviewDescription": "Enjoying Nothing Dialer? Your rating on Google Play helps others find the app.",
@@ -891,8 +894,9 @@
   "adbEngineActionPair": "Pair & Start",
   "adbEngineActionStop": "Stop",
   "adbEngineActionOpenSettings": "Developer settings",
+  "adbEngineActionPairNotification": "Open settings & pair in notification",
   "adbSetupSheetTitle": "Wireless Debugging Setup",
-  "adbSetupSteps": "1. Open Developer options -> Wireless debugging and turn it ON.\n2. First time only: tap \"Pair device with pairing code\" (split screen or notification works well) and enter the pairing port and 6-digit code below.\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot.",
+  "adbSetupSteps": "1. Tap \"Open settings & pair in notification\" below to open Wireless debugging with a pairing notification at the top.\n2. Turn ON Wireless debugging, tap \"Pair device with pairing code\", then enter the 6-digit code right inside the notification (or below in split-screen).\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot.",
   "adbPairingPortLabel": "Pairing port",
   "adbPairingCodeLabel": "6-digit pairing code",
   "adbConnectPortOptionalLabel": "Connection port (auto if blank)",
@@ -987,5 +991,61 @@
   },
   "historyNotAnswered": "Not answered",
   "historyWifiCall": "Wi-Fi",
-  "historyNoFilteredCalls": "No matching calls in this filter"
+  "historyNoFilteredCalls": "No matching calls in this filter",
+  "deletedLogRecordingsTitle": "Deleted log audio records",
+  "deletedLogRecordingsSubtitle": "Audio kept from deleted call history — listen or clear",
+  "recordingsFilterAll": "All",
+  "recordingsFilterCallLogs": "Call logs",
+  "recordingsFilterDeletedLogs": "Deleted logs",
+  "recordingsClearDeletedAction": "Clear all",
+  "recordingsClearDeletedConfirmTitle": "Clear deleted log audio records?",
+  "recordingsClearDeletedConfirmBody": "{count, plural, =1{This permanently removes 1 recording saved from deleted call history.} other{This permanently removes {count} recordings saved from deleted call history.}}",
+  "@recordingsClearDeletedConfirmBody": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "recordingsDeletedLogHint": "From deleted call log",
+  "recordingsDeletedLogsEmpty": "No audio records from deleted call logs",
+  "historySelectCalls": "Select calls",
+  "historySelectedCount": "{count} selected",
+  "@historySelectedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "historySelectAll": "Select all",
+  "historyDeselectAll": "Clear selection",
+  "historyDeleteSelectedConfirmTitle": "{count, plural, =1{Delete 1 call log?} other{Delete {count} call logs?}}",
+  "@historyDeleteSelectedConfirmTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "historyDeleteSelectedConfirmBody": "Call audio recordings for deleted logs will remain saved under Settings → Deleted log audio records.",
+  "historyDeletedResult": "{count, plural, =1{Deleted 1 call} other{Deleted {count} calls}}",
+  "@historyDeletedResult": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "historyDeletedWithAudioResult": "{calls, plural, =1{Deleted 1 call} other{Deleted {calls} calls}} · {recordings, plural, =1{1 recording saved to Deleted log audio records} other{{recordings} recordings saved to Deleted log audio records}}",
+  "@historyDeletedWithAudioResult": {
+    "placeholders": {
+      "calls": {"type": "int"},
+      "recordings": {"type": "int"}
+    }
+  },
+  "recentsDeleteGroupConfirmBody": "This entry has {count} calls. Select individual calls in History or delete all {count} calls. Any saved recordings remain in Settings → Deleted log audio records.",
+  "@recentsDeleteGroupConfirmBody": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "recentsDeleteGroupAll": "Delete all ({count})",
+  "@recentsDeleteGroupAll": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  }
 }

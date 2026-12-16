@@ -101,4 +101,19 @@
     <string name="adb_recorder_pairing_required">Device not paired yet. Open Pair device with pairing code first</string>
     <string name="adb_recorder_connect_failed">Could not connect to Wireless debugging. Ensure Wireless debugging is on</string>
     <string name="adb_recorder_daemon_bind_timeout">ADB connected, but the call audio service did not respond in time</string>
+    <string name="adb_notif_channel_name">Wireless debugging pairing</string>
+    <string name="adb_notif_channel_desc">Enter your 6-digit Wireless debugging pairing code directly from the notification shade</string>
+    <string name="adb_notif_title_waiting_port">Wireless debugging setup</string>
+    <string name="adb_notif_title_port_found">Pairing port %1$d ready</string>
+    <string name="adb_notif_body_open_pair_screen">Turn on Wireless debugging, tap Pair device with pairing code, then enter the code here.</string>
+    <string name="adb_notif_body_enter_code">Tap Enter code below and type the 6-digit Wi-Fi pairing code shown in Settings.</string>
+    <string name="adb_notif_input_code_hint">6-digit pairing code</string>
+    <string name="adb_notif_input_port_or_code_hint">PORT:CODE (e.g. 40801:526603)</string>
+    <string name="adb_notif_action_enter_code">Enter code</string>
+    <string name="adb_notif_action_open_settings">Settings</string>
+    <string name="adb_notif_missing_port_retry">Pairing port not detected yet — open Pair device with pairing code or enter PORT:CODE</string>
+    <string name="adb_notif_pairing_in_progress">Pairing on port %1$d…</string>
+    <string name="adb_notif_pairing_connecting_desc">Connecting and starting call audio capture service</string>
+    <string name="adb_notif_pair_success_title">Call recording active (uid=2000)</string>
+    <string name="adb_notif_pair_success_body">You can turn off Wireless debugging now; call audio capture stays active until reboot.</string>
 </resources>

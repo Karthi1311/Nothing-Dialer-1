@@ -58,6 +58,7 @@ object CallRecorder {
     private const val FOLDER_NAME = "Nothing Dialer"
     private const val PRIVATE_RECORDINGS_DIR = "recordings"
     private const val INDEX_FILE_NAME = "recordings_index.json"
+    private const val DELETED_LOGS_INDEX_FILE = "deleted_log_recordings.json"
     private const val DEFAULT_SAMPLE_RATE = 44100
     private const val FALLBACK_SAMPLE_RATE = 16000
     private const val SHIZUKU_PREFERRED_SAMPLE_RATE = 16000
@@ -79,7 +80,19 @@ object CallRecorder {
     sealed interface DeleteRecordingResult {
         data object Deleted : DeleteRecordingResult
         data object Failed : DeleteRecordingResult
-        data class NeedsConfirmation(val intentSender: IntentSender) : DeleteRecordingResult
+        data class NeedsConfirmation(
+            val intentSender: IntentSender,
+            val fileName: String,
+        ) : DeleteRecordingResult
+    }
+
+    sealed interface ClearDeletedRecordingsResult {
+        data class Completed(val deletedCount: Int, val failedCount: Int) : ClearDeletedRecordingsResult
+        data class NeedsConfirmation(
+            val intentSender: IntentSender,
+            val pendingFileNames: List<String>,
+            val alreadyDeletedCount: Int,
+        ) : ClearDeletedRecordingsResult
     }
 
     private sealed interface AuthorizedRecording {
@@ -929,21 +942,21 @@ object CallRecorder {
         }
     }
 
-    private fun readPrivateIndex(context: Context): JSONObject {
-        val file = File(privateRecordingsDir(context), INDEX_FILE_NAME)
+    private fun readJsonIndex(context: Context, indexFileName: String): JSONObject {
+        val file = File(privateRecordingsDir(context), indexFileName)
         if (!file.exists()) return JSONObject()
         return try {
             JSONObject(file.readText(Charsets.UTF_8))
         } catch (e: Exception) {
-            Log.w(TAG, "Failed reading private recordings index: ${e.message}")
+            Log.w(TAG, "Failed reading $indexFileName: ${e.message}")
             JSONObject()
         }
     }
 
-    private fun writePrivateIndex(context: Context, index: JSONObject) {
+    private fun writeJsonIndex(context: Context, indexFileName: String, index: JSONObject) {
         val dir = privateRecordingsDir(context)
-        val target = File(dir, INDEX_FILE_NAME)
-        val tmp = File(dir, "$INDEX_FILE_NAME.tmp")
+        val target = File(dir, indexFileName)
+        val tmp = File(dir, "$indexFileName.tmp")
         try {
             tmp.writeText(index.toString(), Charsets.UTF_8)
             if (!tmp.renameTo(target)) {
@@ -951,11 +964,108 @@ object CallRecorder {
                 tmp.delete()
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Failed writing private recordings index: ${e.message}")
+            Log.w(TAG, "Failed writing $indexFileName: ${e.message}")
             try {
                 if (tmp.exists()) tmp.delete()
             } catch (_: Exception) {}
         }
+    }
+
+    private fun readPrivateIndex(context: Context): JSONObject =
+        readJsonIndex(context, INDEX_FILE_NAME)
+
+    private fun writePrivateIndex(context: Context, index: JSONObject) =
+        writeJsonIndex(context, INDEX_FILE_NAME, index)
+
+    private fun readDeletedLogsIndex(context: Context): JSONObject =
+        readJsonIndex(context, DELETED_LOGS_INDEX_FILE)
+
+    private fun writeDeletedLogsIndex(context: Context, index: JSONObject) =
+        writeJsonIndex(context, DELETED_LOGS_INDEX_FILE, index)
+
+    fun removeDeletedLogMetadata(context: Context, fileNames: Collection<String>) {
+        if (fileNames.isEmpty()) return
+        synchronized(indexLock) {
+            val index = readDeletedLogsIndex(context)
+            var changed = false
+            for (name in fileNames) {
+                if (index.has(name)) {
+                    index.remove(name)
+                    changed = true
+                }
+            }
+            if (changed) writeDeletedLogsIndex(context, index)
+        }
+    }
+
+    /**
+     * Marks any active recordings matching the deleted call log entries as
+     * belonging to deleted call history without deleting their audio files.
+     */
+    fun archiveRecordingsForDeletedLogs(
+        context: Context,
+        deletedEntries: List<Map<String, Any?>>,
+    ): Int {
+        if (deletedEntries.isEmpty()) return 0
+        data class RecordingCandidate(
+            val fileName: String,
+            val number: String,
+            val timestamp: Long,
+            val isDeletedLog: Boolean,
+        )
+        val candidates = mutableListOf<RecordingCandidate>()
+        forEachRecording(context) { fileName, _, number, timestamp, _, _, isDeletedLog, _ ->
+            if (!isDeletedLog) {
+                candidates.add(RecordingCandidate(fileName, number, timestamp, false))
+            }
+        }
+        if (candidates.isEmpty()) return 0
+
+        val now = System.currentTimeMillis()
+        val matchedFiles = LinkedHashMap<String, JSONObject>()
+        val usedFileNames = mutableSetOf<String>()
+
+        for (entry in deletedEntries) {
+            val number = (entry["number"] as? String).orEmpty()
+            val cleanNumber = number.replace(Regex("[^0-9]"), "")
+            val startMs = (entry["timestampMs"] as? Number)?.toLong() ?: 0L
+            val durationSec = (entry["durationSec"] as? Number)?.toLong() ?: 0L
+            if (cleanNumber.isEmpty() || startMs <= 0L) continue
+            val endMs = startMs + (durationSec * 1000L)
+
+            var best: RecordingCandidate? = null
+            var bestDiff = Long.MAX_VALUE
+            for (rec in candidates) {
+                if (usedFileNames.contains(rec.fileName)) continue
+                if (!matchesPhoneFilter(rec.number, cleanNumber)) continue
+                if (rec.timestamp in (startMs - 10_000L)..(endMs + 180_000L)) {
+                    val diff = abs(rec.timestamp - startMs)
+                    if (diff < bestDiff) {
+                        bestDiff = diff
+                        best = rec
+                    }
+                }
+            }
+            if (best != null) {
+                usedFileNames.add(best.fileName)
+                matchedFiles[best.fileName] = JSONObject().apply {
+                    put("number", best.number)
+                    put("deletedAt", now)
+                    put("callTimestamp", startMs)
+                }
+            }
+        }
+
+        if (matchedFiles.isEmpty()) return 0
+        synchronized(indexLock) {
+            val index = readDeletedLogsIndex(context)
+            for ((fileName, meta) in matchedFiles) {
+                index.put(fileName, meta)
+            }
+            writeDeletedLogsIndex(context, index)
+        }
+        Log.i(TAG, "Archived ${matchedFiles.size} recording(s) to deleted-log records")
+        return matchedFiles.size
     }
 
     private fun saveToPrivateStorage(
@@ -1074,14 +1184,18 @@ object CallRecorder {
             timestamp: Long,
             fileSize: Long,
             durationMs: Long,
+            isDeletedLog: Boolean,
+            deletedAt: Long,
         ) -> Unit,
     ) {
         val cleanFilter = phoneNumber?.replace(Regex("[^0-9]"), "")
         val seenNames = mutableSetOf<String>()
+        val (indexSnapshot, deletedSnapshot) = synchronized(indexLock) {
+            readPrivateIndex(context) to readDeletedLogsIndex(context)
+        }
 
         // 1. App-private recordings directory + private metadata index (new storage)
         val privateDir = privateRecordingsDir(context)
-        val indexSnapshot = synchronized(indexLock) { readPrivateIndex(context) }
         val privateFiles = privateDir.listFiles { f ->
             f.isFile && f.extension.equals("m4a", ignoreCase = true) && f.length() > 0L
         }
@@ -1093,7 +1207,10 @@ object CallRecorder {
                 val ts = meta?.optLong("timestamp", 0L)?.takeIf { it > 0L } ?: f.lastModified()
                 val durationMs = meta?.optLong("durationMs", 0L)?.coerceAtLeast(0L) ?: 0L
                 if (!matchesPhoneFilter(number, cleanFilter)) continue
-                onMatch(f.name, f.absolutePath, number, ts, f.length(), durationMs)
+                val delMeta = deletedSnapshot.optJSONObject(f.name)
+                val isDeletedLog = delMeta != null
+                val deletedAt = delMeta?.optLong("deletedAt", 0L)?.coerceAtLeast(0L) ?: 0L
+                onMatch(f.name, f.absolutePath, number, ts, f.length(), durationMs, isDeletedLog, deletedAt)
             }
         }
 
@@ -1148,7 +1265,10 @@ object CallRecorder {
                         val ts = parseLegacyTimestampFromFileName(fileName)
                             ?: (cursor.getLong(dateIdx) * 1000L)
                         val durMs = if (durIdx != -1) cursor.getLong(durIdx).coerceAtLeast(0L) else 0L
-                        onMatch(fileName, uri.toString(), number, ts, size, durMs)
+                        val delMeta = deletedSnapshot.optJSONObject(fileName)
+                        val isDeletedLog = delMeta != null
+                        val deletedAt = delMeta?.optLong("deletedAt", 0L)?.coerceAtLeast(0L) ?: 0L
+                        onMatch(fileName, uri.toString(), number, ts, size, durMs, isDeletedLog, deletedAt)
                     }
                 }
             } catch (e: Exception) {
@@ -1167,7 +1287,10 @@ object CallRecorder {
                 val number = parseLegacyNumberFromFileName(f.name)
                 if (!matchesPhoneFilter(number, cleanFilter)) continue
                 val ts = parseLegacyTimestampFromFileName(f.name) ?: f.lastModified()
-                onMatch(f.name, f.absolutePath, number, ts, f.length(), 0L)
+                val delMeta = deletedSnapshot.optJSONObject(f.name)
+                val isDeletedLog = delMeta != null
+                val deletedAt = delMeta?.optLong("deletedAt", 0L)?.coerceAtLeast(0L) ?: 0L
+                onMatch(f.name, f.absolutePath, number, ts, f.length(), 0L, isDeletedLog, deletedAt)
             }
         }
     }
@@ -1178,7 +1301,10 @@ object CallRecorder {
      */
     fun getRecordings(context: Context, phoneNumber: String? = null): List<Map<String, Any>> {
         val results = mutableListOf<Map<String, Any>>()
-        forEachRecording(context, phoneNumber) { fileName, filePath, number, timestamp, fileSize, durationMs ->
+        forEachRecording(
+            context,
+            phoneNumber,
+        ) { fileName, filePath, number, timestamp, fileSize, durationMs, isDeletedLog, deletedAt ->
             results.add(
                 mapOf(
                     "fileName" to fileName,
@@ -1187,6 +1313,8 @@ object CallRecorder {
                     "timestamp" to timestamp,
                     "fileSize" to fileSize,
                     "durationMs" to durationMs,
+                    "isDeletedLog" to isDeletedLog,
+                    "deletedAt" to deletedAt,
                 )
             )
         }
@@ -1196,7 +1324,7 @@ object CallRecorder {
     /** Returns distinct phone numbers that have at least one call recording. */
     fun getRecordedNumbers(context: Context): List<String> {
         val numbers = LinkedHashSet<String>()
-        forEachRecording(context) { _, _, number, _, _, _ ->
+        forEachRecording(context) { _, _, number, _, _, _, _, _ ->
             if (number.isNotBlank() && number != "Unknown") {
                 numbers.add(number)
             }
@@ -1267,6 +1395,7 @@ object CallRecorder {
                 is AuthorizedRecording.MediaStoreItem -> {
                     try {
                         if (context.contentResolver.delete(authorized.uri, null, null) > 0) {
+                            removeDeletedLogMetadata(context, listOf(authorized.displayName))
                             DeleteRecordingResult.Deleted
                         } else {
                             DeleteRecordingResult.Failed
@@ -1277,12 +1406,16 @@ object CallRecorder {
                                 context.contentResolver,
                                 listOf(authorized.uri),
                             )
-                            DeleteRecordingResult.NeedsConfirmation(pi.intentSender)
+                            DeleteRecordingResult.NeedsConfirmation(
+                                pi.intentSender,
+                                authorized.displayName,
+                            )
                         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
                             sec is RecoverableSecurityException
                         ) {
                             DeleteRecordingResult.NeedsConfirmation(
                                 sec.userAction.actionIntent.intentSender,
+                                authorized.displayName,
                             )
                         } else {
                             DeleteRecordingResult.Failed
@@ -1291,14 +1424,17 @@ object CallRecorder {
                 }
                 is AuthorizedRecording.LocalFile -> {
                     val deleted = authorized.file.delete()
-                    if (deleted && authorized.isPrivate) {
-                        synchronized(indexLock) {
-                            val index = readPrivateIndex(context)
-                            if (index.has(authorized.file.name)) {
-                                index.remove(authorized.file.name)
-                                writePrivateIndex(context, index)
+                    if (deleted) {
+                        if (authorized.isPrivate) {
+                            synchronized(indexLock) {
+                                val index = readPrivateIndex(context)
+                                if (index.has(authorized.file.name)) {
+                                    index.remove(authorized.file.name)
+                                    writePrivateIndex(context, index)
+                                }
                             }
                         }
+                        removeDeletedLogMetadata(context, listOf(authorized.file.name))
                     }
                     if (deleted) DeleteRecordingResult.Deleted else DeleteRecordingResult.Failed
                 }
@@ -1307,6 +1443,98 @@ object CallRecorder {
             Log.e(TAG, "Failed to delete recording: ${e.message}")
             DeleteRecordingResult.Failed
         }
+    }
+
+    fun clearDeletedLogRecordingsWithOutcome(context: Context): ClearDeletedRecordingsResult {
+        val items = mutableListOf<Pair<String, String>>() // fileName, filePath
+        forEachRecording(context) { fileName, filePath, _, _, _, _, isDeletedLog, _ ->
+            if (isDeletedLog) {
+                items.add(fileName to filePath)
+            }
+        }
+        if (items.isEmpty()) {
+            return ClearDeletedRecordingsResult.Completed(deletedCount = 0, failedCount = 0)
+        }
+
+        var deletedCount = 0
+        var failedCount = 0
+        val deletedNames = mutableListOf<String>()
+        val recoverableMedia = mutableListOf<Pair<Uri, String>>()
+        var fallbackSingleRecoverable: IntentSender? = null
+
+        for ((fileName, filePath) in items) {
+            val authorized = resolveAuthorizedRecording(context, filePath)
+            if (authorized == null) {
+                failedCount++
+                continue
+            }
+            when (authorized) {
+                is AuthorizedRecording.LocalFile -> {
+                    val ok = try { authorized.file.delete() } catch (_: Exception) { false }
+                    if (ok) {
+                        if (authorized.isPrivate) {
+                            synchronized(indexLock) {
+                                val idx = readPrivateIndex(context)
+                                if (idx.has(fileName)) {
+                                    idx.remove(fileName)
+                                    writePrivateIndex(context, idx)
+                                }
+                            }
+                        }
+                        deletedNames.add(fileName)
+                        deletedCount++
+                    } else {
+                        failedCount++
+                    }
+                }
+                is AuthorizedRecording.MediaStoreItem -> {
+                    try {
+                        if (context.contentResolver.delete(authorized.uri, null, null) > 0) {
+                            deletedNames.add(fileName)
+                            deletedCount++
+                        } else {
+                            failedCount++
+                        }
+                    } catch (sec: SecurityException) {
+                        recoverableMedia.add(authorized.uri to fileName)
+                        if (fallbackSingleRecoverable == null &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                            sec is RecoverableSecurityException
+                        ) {
+                            fallbackSingleRecoverable = sec.userAction.actionIntent.intentSender
+                        }
+                    } catch (_: Exception) {
+                        failedCount++
+                    }
+                }
+            }
+        }
+
+        removeDeletedLogMetadata(context, deletedNames)
+
+        if (recoverableMedia.isNotEmpty()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val pi = MediaStore.createDeleteRequest(
+                    context.contentResolver,
+                    recoverableMedia.map { it.first },
+                )
+                return ClearDeletedRecordingsResult.NeedsConfirmation(
+                    intentSender = pi.intentSender,
+                    pendingFileNames = recoverableMedia.map { it.second },
+                    alreadyDeletedCount = deletedCount,
+                )
+            } else if (fallbackSingleRecoverable != null && recoverableMedia.size == 1) {
+                return ClearDeletedRecordingsResult.NeedsConfirmation(
+                    intentSender = fallbackSingleRecoverable,
+                    pendingFileNames = recoverableMedia.map { it.second },
+                    alreadyDeletedCount = deletedCount,
+                )
+            } else {
+                failedCount += recoverableMedia.size
+            }
+        }
+
+        return ClearDeletedRecordingsResult.Completed(deletedCount = deletedCount, failedCount = failedCount)
     }
 
     fun deleteRecording(context: Context, filePath: String): Boolean =

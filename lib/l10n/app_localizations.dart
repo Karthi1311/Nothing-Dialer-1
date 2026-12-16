@@ -3270,6 +3270,24 @@ abstract class AppLocalizations {
   /// **'github.com/rkvishwa/Nothing-Dialer-1'**
   String get aboutRepositoryHost;
 
+  /// No description provided for @aboutCreditsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Creator & contributors'**
+  String get aboutCreditsTitle;
+
+  /// No description provided for @aboutCreditsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Created by rkvishwa · Contributions by Bala'**
+  String get aboutCreditsSubtitle;
+
+  /// No description provided for @aboutContributorRepo.
+  ///
+  /// In en, this message translates to:
+  /// **'Fork: github.com/Karthi1311/Nothing-Dialer-1'**
+  String get aboutContributorRepo;
+
   /// No description provided for @aboutCouldNotOpenLink.
   ///
   /// In en, this message translates to:
@@ -4134,6 +4152,12 @@ abstract class AppLocalizations {
   /// **'Developer settings'**
   String get adbEngineActionOpenSettings;
 
+  /// No description provided for @adbEngineActionPairNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings & pair in notification'**
+  String get adbEngineActionPairNotification;
+
   /// No description provided for @adbSetupSheetTitle.
   ///
   /// In en, this message translates to:
@@ -4143,7 +4167,7 @@ abstract class AppLocalizations {
   /// No description provided for @adbSetupSteps.
   ///
   /// In en, this message translates to:
-  /// **'1. Open Developer options -> Wireless debugging and turn it ON.\n2. First time only: tap \"Pair device with pairing code\" (split screen or notification works well) and enter the pairing port and 6-digit code below.\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot.'**
+  /// **'1. Tap \"Open settings & pair in notification\" below to open Wireless debugging with a pairing notification at the top.\n2. Turn ON Wireless debugging, tap \"Pair device with pairing code\", then enter the 6-digit code right inside the notification (or below in split-screen).\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot.'**
   String get adbSetupSteps;
 
   /// No description provided for @adbPairingPortLabel.
@@ -4463,6 +4487,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No matching calls in this filter'**
   String get historyNoFilteredCalls;
+
+  /// No description provided for @deletedLogRecordingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted log audio records'**
+  String get deletedLogRecordingsTitle;
+
+  /// No description provided for @deletedLogRecordingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio kept from deleted call history — listen or clear'**
+  String get deletedLogRecordingsSubtitle;
+
+  /// No description provided for @recordingsFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get recordingsFilterAll;
+
+  /// No description provided for @recordingsFilterCallLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Call logs'**
+  String get recordingsFilterCallLogs;
+
+  /// No description provided for @recordingsFilterDeletedLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted logs'**
+  String get recordingsFilterDeletedLogs;
+
+  /// No description provided for @recordingsClearDeletedAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get recordingsClearDeletedAction;
+
+  /// No description provided for @recordingsClearDeletedConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear deleted log audio records?'**
+  String get recordingsClearDeletedConfirmTitle;
+
+  /// No description provided for @recordingsClearDeletedConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This permanently removes 1 recording saved from deleted call history.} other{This permanently removes {count} recordings saved from deleted call history.}}'**
+  String recordingsClearDeletedConfirmBody(int count);
+
+  /// No description provided for @recordingsDeletedLogHint.
+  ///
+  /// In en, this message translates to:
+  /// **'From deleted call log'**
+  String get recordingsDeletedLogHint;
+
+  /// No description provided for @recordingsDeletedLogsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No audio records from deleted call logs'**
+  String get recordingsDeletedLogsEmpty;
+
+  /// No description provided for @historySelectCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'Select calls'**
+  String get historySelectCalls;
+
+  /// No description provided for @historySelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String historySelectedCount(int count);
+
+  /// No description provided for @historySelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get historySelectAll;
+
+  /// No description provided for @historyDeselectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selection'**
+  String get historyDeselectAll;
+
+  /// No description provided for @historyDeleteSelectedConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete 1 call log?} other{Delete {count} call logs?}}'**
+  String historyDeleteSelectedConfirmTitle(int count);
+
+  /// No description provided for @historyDeleteSelectedConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Call audio recordings for deleted logs will remain saved under Settings → Deleted log audio records.'**
+  String get historyDeleteSelectedConfirmBody;
+
+  /// No description provided for @historyDeletedResult.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Deleted 1 call} other{Deleted {count} calls}}'**
+  String historyDeletedResult(int count);
+
+  /// No description provided for @historyDeletedWithAudioResult.
+  ///
+  /// In en, this message translates to:
+  /// **'{calls, plural, =1{Deleted 1 call} other{Deleted {calls} calls}} · {recordings, plural, =1{1 recording saved to Deleted log audio records} other{{recordings} recordings saved to Deleted log audio records}}'**
+  String historyDeletedWithAudioResult(int calls, int recordings);
+
+  /// No description provided for @recentsDeleteGroupConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry has {count} calls. Select individual calls in History or delete all {count} calls. Any saved recordings remain in Settings → Deleted log audio records.'**
+  String recentsDeleteGroupConfirmBody(int count);
+
+  /// No description provided for @recentsDeleteGroupAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all ({count})'**
+  String recentsDeleteGroupAll(int count);
 }
 
 class _AppLocalizationsDelegate

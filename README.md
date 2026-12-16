@@ -14,7 +14,7 @@ A full replacement dialer built for **Nothing Phone (1)**. It combines a clean, 
 
 **Current version:** 1.5.7+14 (see `pubspec.yaml`). **Release notes / changelog:** [RELEASE_NOTES.md](RELEASE_NOTES.md)
 
-**Source:** [github.com/rkvishwa/Nothing-Dialer-1](https://github.com/rkvishwa/Nothing-Dialer-1)
+**Source:** [github.com/rkvishwa/Nothing-Dialer-1](https://github.com/rkvishwa/Nothing-Dialer-1) · **Fork / Contributions:** [github.com/Karthi1311/Nothing-Dialer-1](https://github.com/Karthi1311/Nothing-Dialer-1)
 
 ---
 
@@ -113,7 +113,8 @@ Three styles are available under **Settings → Answer method** on the native in
   - **Record All Calls:** Automatically records every connected call.
   - **Record Unsaved Numbers:** Automatically records calls from numbers not saved in contacts.
   - **Record Selected Numbers:** Automatically records calls for picked contacts or manually entered phone numbers.
-- **Capture engine:** Supports built-in Android 11+ Wireless Debugging (`uid=2000`) `VOICE_CALL` audio capture (no external Shizuku app required — Wireless Debugging can be turned off once started), optional `Shizuku` compatibility, and standard microphone `AudioRecord` fallback. Audio is encoded as `.m4a` via `MediaCodec` + `MediaMuxer` and stored privately in app storage (`filesDir/recordings`), while also discovering legacy recordings in `Recordings/Nothing Dialer` / MediaStore when `READ_MEDIA_AUDIO` is granted.
+- **Capture engine:** Supports built-in Android 11+ Wireless Debugging (`uid=2000`) `VOICE_CALL` audio capture with one-tap Settings redirect + Shizuku-style notification pairing (`RemoteInput`, automatic port detection via mDNS, auto-reconnect when paired — Wireless Debugging can be turned off once started), optional `Shizuku` compatibility, and standard microphone `AudioRecord` fallback. Audio is encoded as `.m4a` via `MediaCodec` + `MediaMuxer` and stored privately in app storage (`filesDir/recordings`), while also discovering legacy recordings in `Recordings/Nothing Dialer` / MediaStore when `READ_MEDIA_AUDIO` is granted.
+- **Selected call-log deletion & Deleted log audio records:** Delete individual calls or selected entries in Call History while keeping any associated recordings archived under **Settings → Call lists → Deleted log audio records** until explicitly cleared.
 - **Shizuku setup card:** Shows live status in Call Recording settings with direct actions (`Allow`, `Open`, `Get`) and status refresh.
 
 ### Dialing, USSD, SIM, and blocking
@@ -366,5 +367,7 @@ We welcome bug reports, translations, and pull requests. See **[CONTRIBUTING.md]
 ---
 
 ## License and attribution
+
+Created by **rkvishwa** ([github.com/rkvishwa/Nothing-Dialer-1](https://github.com/rkvishwa/Nothing-Dialer-1)). Additional features and contributions (call recording, built-in Wireless Debugging notification pairing, saved & deleted-log audio library, selected call-log deletion, conference controls, ViLTE video calling with camera swap & PiP) by **Bala** ([github.com/Karthi1311/Nothing-Dialer-1](https://github.com/Karthi1311/Nothing-Dialer-1)).
 
 Font files under `assets/fonts/` include their own license/readme where applicable. Nothing Dialer is not an official Nothing product; Glyph integration uses community SDK interfaces compatible with Nothing Phone (1).
