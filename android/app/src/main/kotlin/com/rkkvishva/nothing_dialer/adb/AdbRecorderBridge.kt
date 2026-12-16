@@ -316,11 +316,14 @@ object AdbRecorderBridge {
         val apkPath = appCtx.applicationInfo.sourceDir
         val pkgName = appCtx.packageName
         val daemonClass = AdbRecorderDaemon::class.java.name
-        val shellCmd = "pkill -f 'com\\.rkkvishva\\.nothing_dialer\\.adb\\.AdbRecorderDaemon' >/dev/null 2>&1 || true\n" +
-            "(CLASSPATH=${shellQuote(apkPath)} exec setsid /system/bin/app_process / $daemonClass ${shellQuote(pkgName)} ${shellQuote(token)} </dev/null >/dev/null 2>&1) &\n" +
+        val logPath = "/data/local/tmp/nd_adb_daemon.log"
+        val shellCmd = "pkill -f '[c]om\\.rkkvishva\\.nothing_dialer\\.adb\\.AdbRecorderDaemon' >/dev/null 2>&1 || true\n" +
+            "rm -f $logPath\n" +
+            "CLASSPATH=${shellQuote(apkPath)} nohup setsid /system/bin/app_process / $daemonClass ${shellQuote(pkgName)} ${shellQuote(token)} </dev/null >$logPath 2>&1 &\n" +
             "echo __ND_DAEMON_SPAWNED__\n" +
             "exit\n"
 
+        var svc: ICallAudioCaptureService? = null
         try {
             mgr.openStream("shell:").use { stream ->
                 val out = stream.openOutputStream()
@@ -329,32 +332,50 @@ object AdbRecorderBridge {
                 try {
                     BufferedReader(InputStreamReader(stream.openInputStream())).use { reader ->
                         val start = System.currentTimeMillis()
-                        while (System.currentTimeMillis() - start < 2000L) {
+                        while (System.currentTimeMillis() - start < 3000L) {
                             val line = reader.readLine() ?: break
                             if (line.contains("__ND_DAEMON_SPAWNED__")) break
                         }
                     }
                 } catch (_: Exception) {}
             }
+
+            // Wait while ADB connection stays alive so adbd doesn't SIGHUP the
+            // newly-forked app_process before setsid() and binder registration finish.
+            svc = LocalAdbBridgeProvider.waitForService(latch, 8_000L)
+            if (svc == null) {
+                val daemonLog = readRemoteLogSnippet(mgr, logPath)
+                if (!daemonLog.isNullOrBlank()) {
+                    Log.w(TAG, "AdbRecorderDaemon bind timed out; remote log: $daemonLog")
+                }
+            }
         } catch (t: Throwable) {
             LocalAdbBridgeProvider.clearPendingToken(token)
-            try {
-                mgr.disconnect()
-            } catch (_: Exception) {}
             return t.message ?: appCtx.getString(R.string.adb_recorder_connect_failed)
         } finally {
+            LocalAdbBridgeProvider.clearPendingToken(token)
             try {
                 mgr.disconnect()
             } catch (_: Exception) {}
         }
 
-        val svc = LocalAdbBridgeProvider.waitForService(latch, 3_500L)
-        LocalAdbBridgeProvider.clearPendingToken(token)
         if (svc == null) {
             return appCtx.getString(R.string.adb_recorder_daemon_bind_timeout)
         }
         setPairedOnce(appCtx, true)
         return null
+    }
+
+    private fun readRemoteLogSnippet(mgr: AdbConnectionManagerImpl, logPath: String): String? {
+        return try {
+            mgr.openStream("shell:cat $logPath 2>/dev/null || true").use { stream ->
+                BufferedReader(InputStreamReader(stream.openInputStream())).use { reader ->
+                    reader.readText().trim().take(400)
+                }
+            }
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"

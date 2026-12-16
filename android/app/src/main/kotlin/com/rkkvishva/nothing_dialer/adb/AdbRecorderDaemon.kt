@@ -39,7 +39,9 @@ object AdbRecorderDaemon {
         val service = ShizukuCallRecorderService()
         val sysCtx = obtainSystemContext()
         if (sysCtx == null) {
-            Log.e(TAG, "Unable to obtain system Context in uid=${Process.myUid()}")
+            val msg = "Unable to obtain system Context in uid=${Process.myUid()}"
+            Log.e(TAG, msg)
+            System.err.println(msg)
             return
         }
 
@@ -56,16 +58,21 @@ object AdbRecorderDaemon {
                 extras,
             )
         } catch (t: Throwable) {
-            Log.e(TAG, "Failed registering binder with $targetPackage: ${t.message}", t)
+            val msg = "Failed registering binder with $targetPackage: ${t.message}"
+            Log.e(TAG, msg, t)
+            System.err.println(msg)
             null
         }
 
         if (reply?.getBoolean("ok") != true) {
-            Log.e(TAG, "Registration rejected or failed for $targetPackage")
+            val msg = "Registration rejected or failed for $targetPackage"
+            Log.e(TAG, msg)
+            System.err.println(msg)
             return
         }
 
         Log.i(TAG, "Daemon active (uid=${Process.myUid()}) for $targetPackage")
+        System.err.println("Daemon active uid=${Process.myUid()}")
         Looper.loop()
     }
 
