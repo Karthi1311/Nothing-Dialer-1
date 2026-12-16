@@ -2142,11 +2142,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Open settings & pair in notification';
 
   @override
+  String get adbEngineActionManualEntry => 'Enter port & code manually';
+
+  @override
   String get adbSetupSheetTitle => 'Wireless Debugging Setup';
 
   @override
   String get adbSetupSteps =>
-      '1. Tap \"Open settings & pair in notification\" below to open Wireless debugging with a pairing notification at the top.\n2. Turn ON Wireless debugging, tap \"Pair device with pairing code\", then enter the 6-digit code right inside the notification (or below in split-screen).\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot.';
+      '1. Tap \"Open settings & pair in notification\" below to open Wireless debugging with a pairing notification at the top.\n2. Turn ON Wireless debugging, tap \"Pair device with pairing code\", then enter the 6-digit code inside the notification.\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot (keep Developer options ON so it isn\'t stopped).';
 
   @override
   String get adbPairingPortLabel => 'Pairing port';

@@ -1053,6 +1053,7 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
 
   Timer? _pollTimer;
   bool _busy = false;
+  bool _showManualFields = false;
   String? _error;
   int? _detectedPairingPort;
   int? _detectedConnectPort;
@@ -1222,12 +1223,25 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
                 height: 1.45,
               ),
             ),
-            const SizedBox(height: 10),
-            FilledButton.tonalIcon(
-              onPressed: _openDevSettingsWithNotification,
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _busy ? null : _openDevSettingsWithNotification,
               icon: const Icon(Icons.notifications_active_outlined, size: 18),
               label: Text(l10n.adbEngineActionPairNotification),
             ),
+            if (widget.initialStatus.adbPairedBefore) ...[
+              const SizedBox(height: 8),
+              FilledButton.tonal(
+                onPressed: _busy ? null : _submitQuickStart,
+                child: Text(
+                  _busy
+                      ? '...'
+                      : (_detectedConnectPort != null
+                          ? '${l10n.adbEngineActionStart} ($_detectedConnectPort)'
+                          : l10n.adbEngineActionStart),
+                ),
+              ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 10),
               Container(
@@ -1242,67 +1256,88 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
                 ),
               ),
             ],
-            const SizedBox(height: 14),
-            Text(
-              l10n.adbPairSectionTitle,
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _pairingPortCtrl,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(
-                labelText: l10n.adbPairingPortLabel,
-                helperText: _detectedPairingPort != null
-                    ? l10n.adbPortDetectedHint(_detectedPairingPort!)
-                    : null,
-                border: const OutlineInputBorder(),
-                isDense: true,
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () =>
+                    setState(() => _showManualFields = !_showManualFields),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+                child: Text(
+                  l10n.adbEngineActionManualEntry,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _pairingCodeCtrl,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              maxLength: 6,
-              decoration: InputDecoration(
-                labelText: l10n.adbPairingCodeLabel,
-                counterText: '',
-                border: const OutlineInputBorder(),
-                isDense: true,
+            if (_showManualFields) ...[
+              const SizedBox(height: 8),
+              Text(
+                l10n.adbPairSectionTitle,
+                style: Theme.of(context).textTheme.labelLarge,
               ),
-            ),
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: _busy ? null : _submitPairAndStart,
-              child: Text(_busy ? '...' : l10n.adbEngineActionPair),
-            ),
-            const Divider(height: 24),
-            Text(
-              l10n.adbConnectSectionTitle,
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _connectPortCtrl,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(
-                labelText: l10n.adbConnectPortOptionalLabel,
-                helperText: _detectedConnectPort != null
-                    ? l10n.adbPortDetectedHint(_detectedConnectPort!)
-                    : null,
-                border: const OutlineInputBorder(),
-                isDense: true,
+              const SizedBox(height: 8),
+              TextField(
+                controller: _pairingPortCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: l10n.adbPairingPortLabel,
+                  helperText: _detectedPairingPort != null
+                      ? l10n.adbPortDetectedHint(_detectedPairingPort!)
+                      : null,
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            FilledButton.tonal(
-              onPressed: _busy ? null : _submitQuickStart,
-              child: Text(_busy ? '...' : l10n.adbEngineActionStart),
-            ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _pairingCodeCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                maxLength: 6,
+                decoration: InputDecoration(
+                  labelText: l10n.adbPairingCodeLabel,
+                  counterText: '',
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: _busy ? null : _submitPairAndStart,
+                child: Text(_busy ? '...' : l10n.adbEngineActionPair),
+              ),
+              const Divider(height: 24),
+              Text(
+                l10n.adbConnectSectionTitle,
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _connectPortCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: l10n.adbConnectPortOptionalLabel,
+                  helperText: _detectedConnectPort != null
+                      ? l10n.adbPortDetectedHint(_detectedConnectPort!)
+                      : null,
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.tonal(
+                onPressed: _busy ? null : _submitQuickStart,
+                child: Text(_busy ? '...' : l10n.adbEngineActionStart),
+              ),
+            ],
           ],
         ),
       ),

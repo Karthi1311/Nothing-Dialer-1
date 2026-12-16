@@ -4158,6 +4158,12 @@ abstract class AppLocalizations {
   /// **'Open settings & pair in notification'**
   String get adbEngineActionPairNotification;
 
+  /// No description provided for @adbEngineActionManualEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter port & code manually'**
+  String get adbEngineActionManualEntry;
+
   /// No description provided for @adbSetupSheetTitle.
   ///
   /// In en, this message translates to:
@@ -4167,7 +4173,7 @@ abstract class AppLocalizations {
   /// No description provided for @adbSetupSteps.
   ///
   /// In en, this message translates to:
-  /// **'1. Tap \"Open settings & pair in notification\" below to open Wireless debugging with a pairing notification at the top.\n2. Turn ON Wireless debugging, tap \"Pair device with pairing code\", then enter the 6-digit code right inside the notification (or below in split-screen).\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot.'**
+  /// **'1. Tap \"Open settings & pair in notification\" below to open Wireless debugging with a pairing notification at the top.\n2. Turn ON Wireless debugging, tap \"Pair device with pairing code\", then enter the 6-digit code inside the notification.\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot (keep Developer options ON so it isn\'t stopped).'**
   String get adbSetupSteps;
 
   /// No description provided for @adbPairingPortLabel.
