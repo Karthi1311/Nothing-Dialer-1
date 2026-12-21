@@ -218,6 +218,9 @@ class InCallActivity : Activity() {
     private lateinit var quickNotePill: LinearLayout
     private lateinit var quickNoteLabel: TextView
     private var glassUiEnabled: Boolean = true
+    private var glassUiMode: String = "clear"
+    private var glassyBackdrop: GlassyBackdropLayout? = null
+    private var glassStageContainer: FrameLayout? = null
     private var currentCallNoteText: String = ""
     private var currentCallStartMs: Long = 0L
 
@@ -695,6 +698,7 @@ class InCallActivity : Activity() {
             loadingContactPhotoKey = null
             callPhotoBackgroundView.setImageDrawable(null)
             callPhotoBackgroundView.visibility = View.GONE
+        glassyBackdrop?.invalidateBlurCache()
             callPhotoScrimView.visibility = View.GONE
             avatarContainer.visibility = View.GONE
         } else {
@@ -780,6 +784,7 @@ class InCallActivity : Activity() {
     private fun showConferenceAvatarFallback() {
         callPhotoBackgroundView.setImageDrawable(null)
         callPhotoBackgroundView.visibility = View.GONE
+        glassyBackdrop?.invalidateBlurCache()
         callPhotoScrimView.visibility = View.GONE
         avatarContainer.visibility = View.VISIBLE
         avatarImageView.setImageDrawable(null)
@@ -833,6 +838,7 @@ class InCallActivity : Activity() {
     private fun showContactPhotoFallback() {
         callPhotoBackgroundView.setImageDrawable(null)
         callPhotoBackgroundView.visibility = View.GONE
+        glassyBackdrop?.invalidateBlurCache()
         callPhotoScrimView.visibility = View.GONE
         avatarContainer.visibility = View.VISIBLE
         avatarImageView.setImageDrawable(null)
@@ -863,6 +869,7 @@ class InCallActivity : Activity() {
         if (mode == ContactPhotoHelper.MODE_FULLSCREEN) {
             callPhotoBackgroundView.setImageBitmap(bitmap)
             callPhotoBackgroundView.visibility = View.VISIBLE
+            glassyBackdrop?.invalidateBlurCache()
             callPhotoScrimView.visibility = View.VISIBLE
             avatarContainer.visibility = View.GONE
 
@@ -875,6 +882,7 @@ class InCallActivity : Activity() {
         }
 
         callPhotoBackgroundView.visibility = View.GONE
+        glassyBackdrop?.invalidateBlurCache()
         callPhotoScrimView.visibility = View.GONE
         avatarContainer.visibility = View.VISIBLE
         avatarImageView.setImageBitmap(bitmap)
@@ -1840,17 +1848,16 @@ class InCallActivity : Activity() {
             active: Boolean,
             enabled: Boolean = true,
         ) {
-            val bg = btn.background as GradientDrawable
-            if (glassUiEnabled) {
-                if (active) {
-                    bg.setColor(onBg)
-                    bg.setStroke(dp(1), Color.parseColor(if (themeColors.isLight) "#44000000" else "#AAFFFFFF"))
+            if (btn is GlassyLinearLayout) {
+                btn.activeAccentFill = if (active) onBg else null
+                btn.strokeOverride = if (active) {
+                    Color.parseColor(if (themeColors.isLight) "#33000000" else "#88FFFFFF")
                 } else {
-                    bg.setColor(Color.parseColor(if (themeColors.isLight) "#78FFFFFF" else "#26FFFFFF"))
-                    bg.setStroke(dp(1), Color.parseColor(if (themeColors.isLight) "#99FFFFFF" else "#55FFFFFF"))
+                    null
                 }
             } else {
-                bg.setColor(if (active) onBg else offBg)
+                val bg = btn.background as? GradientDrawable
+                bg?.setColor(if (active) onBg else offBg)
             }
             icon.setColorFilter(if (active) onIcon else offIcon)
             btn.isEnabled = enabled
@@ -3272,29 +3279,43 @@ class InCallActivity : Activity() {
     // ── Build UI ──────────────────────────────────────────────────────────────
 
     private fun buildUI(theme: ThemeColors) {
-        glassUiEnabled = FlutterPrefs.getBool(this, "glass_ui_enabled") ?: true
-        rootLayout = FrameLayout(this).apply {
-            if (glassUiEnabled) {
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    if (theme.isLight) {
-                        intArrayOf(
-                            Color.parseColor("#E6ECF5"),
-                            Color.parseColor("#F5F6F8"),
-                            Color.parseColor("#DDE3EC"),
-                        )
-                    } else {
-                        intArrayOf(
-                            Color.parseColor("#1D1F28"),
-                            Color.parseColor("#0A0A0E"),
-                            Color.parseColor("#191C24"),
-                        )
-                    },
-                )
-            } else {
-                setBackgroundColor(theme.background)
-            }
+        val storedMode = FlutterPrefs.getString(this, "glass_ui_mode")
+        val legacyEnabled = FlutterPrefs.getBool(this, "glass_ui_enabled")
+        glassUiMode = when (storedMode) {
+            "off", "clear", "tinted" -> storedMode
+            else -> if (legacyEnabled == false) "off" else "clear"
+        }
+        glassUiEnabled = glassUiMode != "off"
+
+        val backdropRoot = GlassyBackdropLayout(this, theme.isLight, glassUiMode).apply {
+            setBackgroundColor(
+                if (glassUiEnabled) {
+                    Color.parseColor(if (theme.isLight) "#FAF9F7" else "#1C1C1E")
+                } else {
+                    theme.background
+                },
+            )
             layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        glassyBackdrop = backdropRoot
+        rootLayout = backdropRoot
+
+        val stageContainer = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+        }
+        glassStageContainer = stageContainer
+        if (glassUiEnabled) {
+            stageContainer.addView(
+                GlassyStageView(this, theme.isLight).apply {
+                    layoutParams = FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                    )
+                },
+            )
         }
 
         callPhotoBackgroundView = ImageView(this).apply {
@@ -3306,8 +3327,8 @@ class InCallActivity : Activity() {
             if (glassUiEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 setRenderEffect(
                     android.graphics.RenderEffect.createBlurEffect(
-                        36f,
-                        36f,
+                        24f,
+                        24f,
                         android.graphics.Shader.TileMode.CLAMP,
                     ),
                 )
@@ -3322,7 +3343,7 @@ class InCallActivity : Activity() {
             setBackgroundColor(
                 Color.parseColor(
                     if (glassUiEnabled) {
-                        if (theme.isLight) "#55FFFFFF" else "#55000000"
+                        if (theme.isLight) "#33FFFFFF" else "#38000000"
                     } else {
                         if (theme.isLight) "#99FFFFFF" else "#99000000"
                     },
@@ -3330,8 +3351,10 @@ class InCallActivity : Activity() {
             )
             visibility = View.GONE
         }
-        rootLayout.addView(callPhotoBackgroundView)
-        rootLayout.addView(callPhotoScrimView)
+        stageContainer.addView(callPhotoBackgroundView)
+        stageContainer.addView(callPhotoScrimView)
+        rootLayout.addView(stageContainer)
+        backdropRoot.attachStageView(stageContainer)
 
         buildVideoStage(theme)
 
@@ -3477,7 +3500,21 @@ class InCallActivity : Activity() {
         avatarContainer = ContactAvatarFrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                setColor(theme.surfaceContainerHigh)
+                if (glassUiEnabled) {
+                    setColor(
+                        if (theme.isLight) {
+                            Color.argb(56, 255, 255, 255)
+                        } else {
+                            Color.argb(26, 255, 255, 255)
+                        },
+                    )
+                    setStroke(
+                        dp(1),
+                        Color.argb(if (theme.isLight) 160 else 58, 255, 255, 255),
+                    )
+                } else {
+                    setColor(theme.surfaceContainerHigh)
+                }
             }
             layoutParams = LinearLayout.LayoutParams(avatarSize, avatarSize).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -3628,41 +3665,41 @@ class InCallActivity : Activity() {
     private fun buildQuickNotePill(theme: ThemeColors): LinearLayout {
         quickNoteLabel = TextView(this).apply {
             text = getString(R.string.in_call_note_placeholder)
-            setTextColor(if (theme.isLight) Color.parseColor("#CC111114") else Color.parseColor("#DDEFEFEF"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(if (theme.isLight) Color.parseColor("#CC222224") else Color.parseColor("#E6F5F5F7"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginStart = dp(8)
+                marginStart = dp(10)
             }
         }
         val icon = ImageView(this).apply {
-            setImageResource(android.R.drawable.ic_menu_edit)
-            setColorFilter(if (theme.isLight) Color.parseColor("#AA111114") else Color.parseColor("#CCFFFFFF"))
+            setImageResource(R.drawable.ic_note_edit)
+            setColorFilter(if (theme.isLight) Color.parseColor("#AA222224") else Color.parseColor("#D9F5F5F7"))
             layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
         }
-        quickNotePill = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                if (glassUiEnabled) {
-                    if (theme.isLight) {
-                        intArrayOf(Color.parseColor("#C8FFFFFF"), Color.parseColor("#78FFFFFF"))
-                    } else {
-                        intArrayOf(Color.parseColor("#38FFFFFF"), Color.parseColor("#14FFFFFF"))
-                    }
-                } else {
-                    intArrayOf(theme.surfaceContainer, theme.surfaceContainer)
-                },
-            ).apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(999).toFloat()
-                if (glassUiEnabled) {
-                    setStroke(dp(1), Color.parseColor(if (theme.isLight) "#EEFFFFFF" else "#66FFFFFF"))
+        quickNotePill = if (glassUiEnabled) {
+            GlassyLinearLayout(
+                context = this,
+                backdrop = glassyBackdrop,
+                cornerRadiusPx = dp(999).toFloat(),
+                isOval = false,
+                blurRadiusDp = 16f,
+                isLight = theme.isLight,
+                isTinted = glassUiMode == "tinted",
+            )
+        } else {
+            LinearLayout(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(999).toFloat()
+                    setColor(theme.surfaceContainer)
                 }
             }
+        }.apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(12))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -3722,58 +3759,26 @@ class InCallActivity : Activity() {
     }
 
     private fun buildControlsGrid(theme: ThemeColors): LinearLayout {
-        val grid = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            if (glassUiEnabled) {
-                setPadding(dp(12), dp(14), dp(12), dp(16))
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    if (theme.isLight) {
-                        intArrayOf(
-                            Color.parseColor("#CCFFFFFF"),
-                            Color.parseColor("#6EFFFFFF"),
-                            Color.parseColor("#99FFFFFF"),
-                        )
-                    } else {
-                        intArrayOf(
-                            Color.parseColor("#36FFFFFF"),
-                            Color.parseColor("#12FFFFFF"),
-                            Color.parseColor("#24FFFFFF"),
-                        )
-                    },
-                ).apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(30).toFloat()
-                    setStroke(dp(1), Color.parseColor(if (theme.isLight) "#EEFFFFFF" else "#66FFFFFF"))
-                }
+        val grid = if (glassUiEnabled) {
+            GlassyLinearLayout(
+                context = this,
+                backdrop = glassyBackdrop,
+                cornerRadiusPx = dp(32).toFloat(),
+                isOval = false,
+                blurRadiusDp = 18f,
+                isLight = theme.isLight,
+                isTinted = glassUiMode == "tinted",
+            ).apply {
+                setPadding(dp(12), dp(20), dp(12), dp(18))
             }
+        } else {
+            LinearLayout(this)
+        }.apply {
+            orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply { leftMargin = dp(20); rightMargin = dp(20) }
-        }
-        if (glassUiEnabled) {
-            // Subtle top specular hairline for realistic glass refraction.
-            grid.addView(
-                View(this).apply {
-                    background = GradientDrawable(
-                        GradientDrawable.Orientation.LEFT_RIGHT,
-                        intArrayOf(
-                            Color.TRANSPARENT,
-                            Color.parseColor(if (theme.isLight) "#FFFFFFFF" else "#88FFFFFF"),
-                            Color.TRANSPARENT,
-                        ),
-                    )
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        dp(1),
-                    ).apply {
-                        leftMargin = dp(24)
-                        rightMargin = dp(24)
-                        bottomMargin = dp(12)
-                    }
-                },
-            )
         }
 
         val row1 = LinearLayout(this).apply {
@@ -3828,18 +3833,25 @@ class InCallActivity : Activity() {
             setImageResource(iconRes); setColorFilter(theme.onSurface)
             layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
         }
-        val btn = LinearLayout(this).apply {
-            background = GradientDrawable().apply {
-                if (glassUiEnabled) {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor(if (theme.isLight) "#78FFFFFF" else "#26FFFFFF"))
-                    setStroke(dp(1), Color.parseColor(if (theme.isLight) "#99FFFFFF" else "#55FFFFFF"))
-                } else {
+        val btn = if (glassUiEnabled) {
+            GlassyLinearLayout(
+                context = this,
+                backdrop = glassyBackdrop,
+                cornerRadiusPx = dp(32).toFloat(),
+                isOval = true,
+                blurRadiusDp = 12f,
+                isLight = theme.isLight,
+                isTinted = false,
+            )
+        } else {
+            LinearLayout(this).apply {
+                background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(22).toFloat()
                     setColor(theme.surfaceContainer)
                 }
             }
+        }.apply {
             gravity = Gravity.CENTER; addView(icon)
             layoutParams = LinearLayout.LayoutParams(dp(64), dp(64))
             setOnClickListener { onClick() }
@@ -4496,6 +4508,7 @@ class InCallActivity : Activity() {
         }
         avatarContainer.visibility = View.GONE
         callPhotoBackgroundView.visibility = View.GONE
+        glassyBackdrop?.invalidateBlurCache()
         callPhotoScrimView.visibility = View.GONE
 
         val txEnabled = CallVideoController.isTxEnabled(call)

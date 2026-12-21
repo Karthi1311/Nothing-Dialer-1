@@ -2523,17 +2523,21 @@ class _SettingsScreenState extends State<SettingsScreen>
                                 onTap: () => _showThemeModePicker(),
                               ),
                             if (showTheme)
-                              ValueListenableBuilder<bool>(
-                                valueListenable: GlassUiPrefs.enabledNotifier,
-                                builder: (context, glassOn, _) {
+                              ValueListenableBuilder<GlassThemeMode>(
+                                valueListenable: GlassUiPrefs.modeNotifier,
+                                builder: (context, glassMode, _) {
+                                  final sub = switch (glassMode) {
+                                    GlassThemeMode.off => l10n.glassUiSubtitleOff,
+                                    GlassThemeMode.clear =>
+                                      l10n.glassUiModeClearSubtitle,
+                                    GlassThemeMode.tinted =>
+                                      l10n.glassUiModeTintedSubtitle,
+                                  };
                                   return _SettingsTile(
                                     icon: Icons.blur_on_rounded,
                                     title: l10n.glassUiTitle,
-                                    subtitle: glassOn
-                                        ? l10n.glassUiSubtitleOn
-                                        : l10n.glassUiSubtitleOff,
-                                    onTap: () =>
-                                        GlassUiPrefs.setEnabled(!glassOn),
+                                    subtitle: sub,
+                                    onTap: () => _showGlassThemePicker(),
                                   );
                                 },
                               ),
@@ -4059,6 +4063,91 @@ class _SettingsScreenState extends State<SettingsScreen>
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+
+  void _showGlassThemePicker() {
+    final l10n = AppLocalizations.of(context);
+    final current = GlassUiPrefs.modeNotifier.value;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => SettingsPickerFontScope(
+        child: Container(
+          decoration: BoxDecoration(
+            color: Theme.of(sheetContext).colorScheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 16, bottom: 8),
+                    child: Container(
+                      width: 32,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          sheetContext,
+                        ).colorScheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                  child: Text(
+                    l10n.glassUiTitle,
+                    style: sheetContext.dialerTextStyle(
+                      DialerFontRole.pageTitle,
+                      TextStyle(
+                        color: Theme.of(sheetContext).colorScheme.onSurface,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ),
+                ),
+                SettingsPickerOption(
+                  icon: Icons.crop_square_rounded,
+                  label: l10n.glassUiModeOff,
+                  subtitle: l10n.glassUiSubtitleOff,
+                  selected: current == GlassThemeMode.off,
+                  onTap: () {
+                    GlassUiPrefs.setMode(GlassThemeMode.off);
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+                SettingsPickerOption(
+                  icon: Icons.blur_on_rounded,
+                  label: l10n.glassUiModeClear,
+                  subtitle: l10n.glassUiModeClearSubtitle,
+                  selected: current == GlassThemeMode.clear,
+                  onTap: () {
+                    GlassUiPrefs.setMode(GlassThemeMode.clear);
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+                SettingsPickerOption(
+                  icon: Icons.blur_circular_rounded,
+                  label: l10n.glassUiModeTinted,
+                  subtitle: l10n.glassUiModeTintedSubtitle,
+                  selected: current == GlassThemeMode.tinted,
+                  onTap: () {
+                    GlassUiPrefs.setMode(GlassThemeMode.tinted);
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -2228,14 +2228,32 @@ class AppLocalizationsLt extends AppLocalizations {
       'Local discovery is taking longer than usual — check VPN/hotspot or enter port manually.';
 
   @override
-  String get glassUiTitle => 'Frosted glass overlays';
+  String get glassUiTitle => 'Glassy UI theme';
 
   @override
   String get glassUiSubtitleOn =>
       'Glass blur on bottom bar, call controls, and sheets';
 
   @override
-  String get glassUiSubtitleOff => 'Flat solid surfaces (lowest battery use)';
+  String get glassUiSubtitleOff =>
+      'Off — flat OLED / white (lowest battery use)';
+
+  @override
+  String get glassUiModeOff => 'Off (Flat)';
+
+  @override
+  String get glassUiModeClear => 'Glassy UI · Clear';
+
+  @override
+  String get glassUiModeClearSubtitle =>
+      'Refracted clear glass with atmospheric backdrop';
+
+  @override
+  String get glassUiModeTinted => 'Glassy UI · Tinted';
+
+  @override
+  String get glassUiModeTintedSubtitle =>
+      'Tinted smoked glass for stronger contrast';
 
   @override
   String historyDefaultSimLabel(String label) {

@@ -10,6 +10,7 @@ import 'floating_dialpad.dart';
 import '../services/blocking_manager.dart';
 import '../services/contact_sync_listener.dart';
 import '../services/favourites_manager.dart';
+import '../services/glass_ui_prefs.dart';
 import '../main.dart' as main_app;
 import 'package:nothing_dialer/l10n/app_localizations.dart';
 import '../extensions/dialer_text_style.dart';
@@ -370,42 +371,60 @@ class _DialerShellState extends State<DialerShell>
           }
           SystemNavigator.pop();
         },
-        child: Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          extendBody: true,
-          appBar: _buildAppBar(),
-          body: Column(
-            children: [
-              const OngoingCallBanner(),
-              Expanded(
-                child: PageView(
-                  controller: _pageController,
-                  onPageChanged: (index) {
-                    FocusManager.instance.primaryFocus?.unfocus();
-                    setState(() => _currentIndex = index);
-                    _maybeClearMissedNotifications(index);
-                  },
-                  children: const [RecentsScreen(), ContactsScreen()],
+        child: ValueListenableBuilder<GlassThemeMode>(
+          valueListenable: GlassUiPrefs.modeNotifier,
+          builder: (context, glassMode, _) {
+            final isGlass = glassMode != GlassThemeMode.off;
+            return Scaffold(
+              backgroundColor: isGlass
+                  ? Colors.transparent
+                  : Theme.of(context).scaffoldBackgroundColor,
+              extendBody: true,
+              extendBodyBehindAppBar: isGlass,
+              appBar: _buildAppBar(isGlass: isGlass),
+              body: GlassyBackdropStage(
+                child: SafeArea(
+                  top: isGlass,
+                  bottom: false,
+                  child: Column(
+                    children: [
+                      const OngoingCallBanner(),
+                      Expanded(
+                        child: PageView(
+                          controller: _pageController,
+                          onPageChanged: (index) {
+                            FocusManager.instance.primaryFocus?.unfocus();
+                            setState(() => _currentIndex = index);
+                            _maybeClearMissedNotifications(index);
+                          },
+                          children: const [RecentsScreen(), ContactsScreen()],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ],
-          ),
-          bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
-              ? null
-              : _buildFloatingBottomBar(),
+              bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+                  ? null
+                  : _buildFloatingBottomBar(),
+            );
+          },
         ),
       ),
     );
   }
 
-  AppBar _buildAppBar() {
+  AppBar _buildAppBar({bool isGlass = false}) {
     final l10n = AppLocalizations.of(context);
     final titles = [l10n.recents, l10n.contacts];
     final titleSurface = _currentIndex == 0
         ? DialerFontSurface.recents
         : DialerFontSurface.contacts;
     return AppBar(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: isGlass
+          ? Colors.transparent
+          : Theme.of(context).scaffoldBackgroundColor,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       title: Text(
         titles[_currentIndex],
@@ -483,11 +502,11 @@ class _DialerShellState extends State<DialerShell>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cs = Theme.of(context).colorScheme;
     final activePillColor = isDark
-        ? Colors.white.withValues(alpha: 0.18)
-        : Colors.white.withValues(alpha: 0.72);
+        ? const Color.fromRGBO(245, 245, 247, 0.12)
+        : const Color.fromRGBO(255, 255, 255, 0.86);
     final activePillBorder = isDark
-        ? Colors.white.withValues(alpha: 0.28)
-        : Colors.black.withValues(alpha: 0.08);
+        ? const Color.fromRGBO(255, 255, 255, 0.24)
+        : const Color.fromRGBO(255, 255, 255, 0.92);
     final fabIconColor = cs.onSurface;
 
     return SafeArea(
@@ -498,6 +517,7 @@ class _DialerShellState extends State<DialerShell>
           children: [
             Expanded(
               child: GlassSurface(
+                preset: GlassPreset.standard,
                 borderRadius: BorderRadius.circular(32),
                 padding: const EdgeInsets.all(5),
                 child: SizedBox(
@@ -542,8 +562,9 @@ class _DialerShellState extends State<DialerShell>
               child: ScaleTransition(
                 scale: _fabScale,
                 child: GlassSurface(
+                  preset: GlassPreset.prominent,
                   borderRadius: BorderRadius.circular(30),
-                  borderWidth: 1.4,
+                  borderWidth: 1.1,
                   child: SizedBox(
                     width: 60,
                     height: 60,

@@ -4269,7 +4269,7 @@ abstract class AppLocalizations {
   /// No description provided for @glassUiTitle.
   ///
   /// In en, this message translates to:
-  /// **'Frosted glass overlays'**
+  /// **'Glassy UI theme'**
   String get glassUiTitle;
 
   /// No description provided for @glassUiSubtitleOn.
@@ -4281,8 +4281,38 @@ abstract class AppLocalizations {
   /// No description provided for @glassUiSubtitleOff.
   ///
   /// In en, this message translates to:
-  /// **'Flat solid surfaces (lowest battery use)'**
+  /// **'Off — flat OLED / white (lowest battery use)'**
   String get glassUiSubtitleOff;
+
+  /// No description provided for @glassUiModeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off (Flat)'**
+  String get glassUiModeOff;
+
+  /// No description provided for @glassUiModeClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Glassy UI · Clear'**
+  String get glassUiModeClear;
+
+  /// No description provided for @glassUiModeClearSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Refracted clear glass with atmospheric backdrop'**
+  String get glassUiModeClearSubtitle;
+
+  /// No description provided for @glassUiModeTinted.
+  ///
+  /// In en, this message translates to:
+  /// **'Glassy UI · Tinted'**
+  String get glassUiModeTinted;
+
+  /// No description provided for @glassUiModeTintedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tinted smoked glass for stronger contrast'**
+  String get glassUiModeTintedSubtitle;
 
   /// No description provided for @historyDefaultSimLabel.
   ///

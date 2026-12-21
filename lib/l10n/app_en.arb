@@ -918,9 +918,14 @@
   "adbStatusWirelessOff": "Wireless debugging is OFF — turn it on in Developer options.",
   "adbStatusPairedConnecting": "Paired — starting call audio service…",
   "adbStatusMdnsSlow": "Local discovery is taking longer than usual — check VPN/hotspot or enter port manually.",
-  "glassUiTitle": "Frosted glass overlays",
+  "glassUiTitle": "Glassy UI theme",
   "glassUiSubtitleOn": "Glass blur on bottom bar, call controls, and sheets",
-  "glassUiSubtitleOff": "Flat solid surfaces (lowest battery use)",
+  "glassUiSubtitleOff": "Off — flat OLED / white (lowest battery use)",
+  "glassUiModeOff": "Off (Flat)",
+  "glassUiModeClear": "Glassy UI · Clear",
+  "glassUiModeClearSubtitle": "Refracted clear glass with atmospheric backdrop",
+  "glassUiModeTinted": "Glassy UI · Tinted",
+  "glassUiModeTintedSubtitle": "Tinted smoked glass for stronger contrast",
   "historyDefaultSimLabel": "Default SIM: {label}",
   "@historyDefaultSimLabel": {
     "placeholders": {
