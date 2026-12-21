@@ -1160,13 +1160,20 @@ class MainActivity : FlutterActivity() {
         try {
             val accounts = tm.callCapablePhoneAccounts
             val extras = Bundle()
-            if (simIndex != null && simIndex in accounts.indices) {
+            val fixedDefault = simIndex == null &&
+                FlutterPrefs.getString(this, "default_sim_mode") == "fixed"
+            val effectiveSimIndex = when {
+                simIndex != null -> simIndex
+                fixedDefault -> DefaultSimResolver.resolveSimIndexForOutgoing(this)
+                else -> null
+            }
+            if (effectiveSimIndex != null && effectiveSimIndex in accounts.indices) {
                 extras.putParcelable(
                     TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,
-                    accounts[simIndex]
+                    accounts[effectiveSimIndex]
                 )
             }
-            Log.d(TAG, "Placing call to $number with SIM $simIndex")
+            Log.d(TAG, "Placing call to $number with SIM $effectiveSimIndex")
             saveLastDialedNumber(number)
             tm.placeCall(uri, extras)
         } catch (e: SecurityException) {

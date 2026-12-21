@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.CallLog
 import android.telecom.TelecomManager
@@ -13,9 +14,10 @@ import androidx.core.content.ContextCompat
 /**
  * Native call-log reader that:
  * 1. Resolves SIM display labels via [TelecomManager] / [SubscriptionManager] on all
- *    Android versions (unlike `call_log` plugin which returns null on Android <= 14).
- * 2. Exposes lightweight summary checks (`count` + `latestTimestampMs`) for resume
- *    polling and server-side/native number filtering for per-contact history.
+ *    Android versions (unlike `call_log` plugin which returns null on Android <= 14),
+ *    matching phone account ids exactly.
+ * 2. Pushes number filtering and row limits into the `CallLog.Calls` query via SQL
+ *    selection/selectionArgs and [CallLog.Calls.LIMIT_PARAM_KEY].
  */
 object CallLogHelper {
 
@@ -24,17 +26,30 @@ object CallLogHelper {
             return mapOf("count" to 0, "latestTimestampMs" to null)
         }
         return try {
-            context.contentResolver.query(
-                CallLog.Calls.CONTENT_URI,
+            val latestUri = withLimit(CallLog.Calls.CONTENT_URI, 1)
+            val latest = context.contentResolver.query(
+                latestUri,
                 arrayOf(CallLog.Calls.DATE),
                 null,
                 null,
                 "${CallLog.Calls.DATE} DESC",
             )?.use { cursor ->
-                val count = cursor.count
-                val latest = if (cursor.moveToFirst()) cursor.getLong(0) else null
-                mapOf("count" to count, "latestTimestampMs" to latest)
-            } ?: mapOf("count" to 0, "latestTimestampMs" to null)
+                if (cursor.moveToFirst()) cursor.getLong(0) else null
+            }
+
+            // CallLogProvider enforces a strict projection map that rejects raw COUNT(*),
+            // so read only the _id column cursor count without materializing row data.
+            val count = context.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(CallLog.Calls._ID),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                cursor.count
+            } ?: 0
+
+            mapOf("count" to count, "latestTimestampMs" to latest)
         } catch (_: SecurityException) {
             mapOf("count" to 0, "latestTimestampMs" to null)
         }
@@ -48,7 +63,15 @@ object CallLogHelper {
         if (!hasReadCallLog(context)) return emptyList()
 
         val accountLabels = buildAccountLabelMap(context)
-        val filterDigits = normalizeDigits(numberFilter)
+        val rawFilter = numberFilter?.trim().orEmpty()
+        val filterDigits = normalizeDigits(rawFilter)
+        val (selection, selectionArgs) = buildNumberSelection(rawFilter, filterDigits)
+        val queryUri = if (limit != null && limit > 0) {
+            withLimit(CallLog.Calls.CONTENT_URI, limit)
+        } else {
+            CallLog.Calls.CONTENT_URI
+        }
+
         val projection = arrayOf(
             CallLog.Calls._ID,
             CallLog.Calls.CACHED_NAME,
@@ -66,10 +89,10 @@ object CallLogHelper {
         val rows = ArrayList<Map<String, Any?>>()
         try {
             context.contentResolver.query(
-                CallLog.Calls.CONTENT_URI,
+                queryUri,
                 projection,
-                null,
-                null,
+                selection,
+                selectionArgs,
                 "${CallLog.Calls.DATE} DESC",
             )?.use { cursor ->
                 val colId = cursor.getColumnIndex(CallLog.Calls._ID)
@@ -86,7 +109,11 @@ object CallLogHelper {
 
                 while (cursor.moveToNext()) {
                     val number = if (colNumber >= 0) cursor.getString(colNumber) else null
-                    if (filterDigits.isNotEmpty() && !numbersMatch(number, numberFilter, filterDigits)) {
+                    val matchedNum = if (colMatchedNum >= 0) cursor.getString(colMatchedNum) else null
+                    if (rawFilter.isNotEmpty() &&
+                        !numbersMatch(number, rawFilter, filterDigits) &&
+                        !numbersMatch(matchedNum, rawFilter, filterDigits)
+                    ) {
                         continue
                     }
 
@@ -104,7 +131,7 @@ object CallLogHelper {
                             "timestamp" to if (colDate >= 0) cursor.getLong(colDate) else 0L,
                             "cachedNumberType" to if (colNumType >= 0 && !cursor.isNull(colNumType)) cursor.getInt(colNumType) else null,
                             "cachedNumberLabel" to if (colNumLabel >= 0) cursor.getString(colNumLabel) else null,
-                            "cachedMatchedNumber" to if (colMatchedNum >= 0) cursor.getString(colMatchedNum) else null,
+                            "cachedMatchedNumber" to matchedNum,
                             "phoneAccountId" to phoneAccountId,
                             "simDisplayName" to simDisplayName,
                         ),
@@ -118,6 +145,28 @@ object CallLogHelper {
             return emptyList()
         }
         return rows
+    }
+
+    private fun withLimit(uri: Uri, limit: Int): Uri =
+        uri.buildUpon()
+            .appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, limit.toString())
+            .build()
+
+    private fun buildNumberSelection(
+        rawFilter: String,
+        filterDigits: String,
+    ): Pair<String?, Array<String>?> {
+        if (rawFilter.isEmpty()) return null to null
+        if (filterDigits.isEmpty()) {
+            return "${CallLog.Calls.NUMBER} = ?" to arrayOf(rawFilter)
+        }
+        val suffixDigits = if (filterDigits.length >= 9) filterDigits.takeLast(9) else filterDigits
+        // Insert '%' wildcards between digits so formatted numbers (spaces, hyphens,
+        // parentheses) match in SQL while remaining compatible with strict CallLogProvider queries.
+        val likePattern = "%" + suffixDigits.toCharArray().joinToString("%") + "%"
+        val selection =
+            "(${CallLog.Calls.NUMBER} LIKE ? OR ${CallLog.Calls.CACHED_MATCHED_NUMBER} LIKE ?)"
+        return selection to arrayOf(likePattern, likePattern)
     }
 
     @SuppressLint("MissingPermission")
@@ -148,7 +197,7 @@ object CallLogHelper {
                             ?: sub.carrierName?.toString()?.trim()
                         if (label.isNullOrEmpty()) continue
                         map.putIfAbsent(sub.subscriptionId.toString(), label)
-                        val iccId = sub.iccId
+                        val iccId = sub.iccId?.trim()
                         if (!iccId.isNullOrEmpty()) {
                             map.putIfAbsent(iccId, label)
                         }
@@ -166,13 +215,7 @@ object CallLogHelper {
         accountLabels: Map<String, String>,
     ): String? {
         if (phoneAccountId.isNullOrBlank()) return null
-        accountLabels[phoneAccountId]?.let { return it }
-        for ((key, value) in accountLabels) {
-            if (phoneAccountId.contains(key) || key.contains(phoneAccountId)) {
-                return value
-            }
-        }
-        return null
+        return accountLabels[phoneAccountId]
     }
 
     private fun hasReadCallLog(context: Context): Boolean =
@@ -186,13 +229,14 @@ object CallLogHelper {
 
     private fun numbersMatch(
         candidate: String?,
-        rawFilter: String?,
+        rawFilter: String,
         filterDigits: String,
     ): Boolean {
         if (candidate.isNullOrBlank()) return false
-        if (rawFilter != null && candidate.trim().equals(rawFilter.trim(), ignoreCase = true)) {
+        if (candidate.trim().equals(rawFilter, ignoreCase = true)) {
             return true
         }
+        if (filterDigits.isEmpty()) return false
         val candDigits = normalizeDigits(candidate)
         if (candDigits.isEmpty()) return false
         if (candDigits == filterDigits) return true
