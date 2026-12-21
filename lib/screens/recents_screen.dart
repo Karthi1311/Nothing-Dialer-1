@@ -1023,7 +1023,12 @@ class _RecentsScreenState extends State<RecentsScreen>
 
   Future<void> _call(String number) async {
     HapticFeedback.mediumImpact();
-    final simIndex = await showSimPicker(context);
+    final matched = findContactByPhone(number);
+    final simIndex = await showSimPicker(
+      context,
+      number: number,
+      contactId: matched?.id,
+    );
     if (simIndex == null || !mounted) return;
     final l10n = AppLocalizations.of(context);
 
@@ -1456,6 +1461,7 @@ class _RecentsScreenState extends State<RecentsScreen>
         builder: (_) => CallHistoryScreen(
           number: number,
           contactName: effectiveName,
+          contactId: matched?.id,
           initialSelectionMode: initialSelectionMode,
         ),
       ),
@@ -2278,7 +2284,12 @@ class _CallTileState extends State<_CallTile>
                               final snackBg = Theme.of(
                                 context,
                               ).colorScheme.surfaceContainerHighest;
-                              final simIndex = await showSimPicker(context);
+                              final matched = findContactByPhone(group.number);
+                              final simIndex = await showSimPicker(
+                                context,
+                                number: group.number,
+                                contactId: matched?.id,
+                              );
                               if (simIndex == null || !mounted) return;
                               const channel = MethodChannel(
                                 'nothing_dialer/control',

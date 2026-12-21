@@ -4266,6 +4266,144 @@ abstract class AppLocalizations {
   /// **'Local discovery is taking longer than usual — check VPN/hotspot or enter port manually.'**
   String get adbStatusMdnsSlow;
 
+  /// No description provided for @glassUiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Frosted glass overlays'**
+  String get glassUiTitle;
+
+  /// No description provided for @glassUiSubtitleOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Glass blur on bottom bar, call controls, and sheets'**
+  String get glassUiSubtitleOn;
+
+  /// No description provided for @glassUiSubtitleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat solid surfaces (lowest battery use)'**
+  String get glassUiSubtitleOff;
+
+  /// No description provided for @historyDefaultSimLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Default SIM: {label}'**
+  String historyDefaultSimLabel(String label);
+
+  /// No description provided for @historyDefaultSimGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Global'**
+  String get historyDefaultSimGlobal;
+
+  /// No description provided for @historyDefaultSimAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Always ask'**
+  String get historyDefaultSimAsk;
+
+  /// No description provided for @historyDefaultSimPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Default SIM for this contact'**
+  String get historyDefaultSimPickerTitle;
+
+  /// No description provided for @historyActionCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Call'**
+  String get historyActionCall;
+
+  /// No description provided for @historyActionRemind.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me'**
+  String get historyActionRemind;
+
+  /// No description provided for @historyActionMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get historyActionMessage;
+
+  /// No description provided for @historyRemindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind to call back'**
+  String get historyRemindTitle;
+
+  /// No description provided for @historyRemind30Min.
+  ///
+  /// In en, this message translates to:
+  /// **'30 min'**
+  String get historyRemind30Min;
+
+  /// No description provided for @historyRemind1Hr.
+  ///
+  /// In en, this message translates to:
+  /// **'1 hr'**
+  String get historyRemind1Hr;
+
+  /// No description provided for @historyRemindTonight.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonight'**
+  String get historyRemindTonight;
+
+  /// No description provided for @historyRemindCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get historyRemindCustom;
+
+  /// No description provided for @historyRemindScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder set for {time}'**
+  String historyRemindScheduled(String time);
+
+  /// No description provided for @historyReminderUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder: {time}'**
+  String historyReminderUpcoming(String time);
+
+  /// No description provided for @historyNoteChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Note: {text}'**
+  String historyNoteChip(String text);
+
+  /// No description provided for @historyAddNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Add note'**
+  String get historyAddNote;
+
+  /// No description provided for @historyEditNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit note'**
+  String get historyEditNote;
+
+  /// No description provided for @historyNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a short note for this call'**
+  String get historyNoteHint;
+
+  /// No description provided for @historyNoteSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Note saved'**
+  String get historyNoteSaved;
+
+  /// No description provided for @historyNoteDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Note removed'**
+  String get historyNoteDeleted;
+
   /// No description provided for @callRecordingModeOff.
   ///
   /// In en, this message translates to:

@@ -22,6 +22,7 @@ import '../services/contact_photo_picker_recovery.dart';
 import '../services/contact_photo_processor.dart';
 import '../services/contact_photo_visibility.dart';
 import '../services/contact_photo_writer.dart';
+import '../services/contact_sim_prefs.dart';
 import '../main.dart' as main_app;
 import '../widgets/contact_photo_fullscreen_backdrop.dart';
 import '../widgets/contact_avatar.dart';
@@ -525,11 +526,10 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                   title: Text(l10n.simSameAsSystem),
                   subtitle: Text(l10n.simSameAsSystemSubtitle),
                   onTap: () async {
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.remove('pref_sim_${_contact.id}');
-                    await prefs.setString(
-                      'pref_sim_mode_${_contact.id}',
-                      'system',
+                    await ContactSimPrefs.save(
+                      contactId: _contact.id,
+                      numbers: _contact.phones.map((p) => p.number),
+                      mode: 'system',
                     );
                     if (mounted) {
                       setState(() {
@@ -549,11 +549,10 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                   title: Text(l10n.askEveryTime),
                   subtitle: Text(l10n.simAskEveryTimeForContact),
                   onTap: () async {
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.remove('pref_sim_${_contact.id}');
-                    await prefs.setString(
-                      'pref_sim_mode_${_contact.id}',
-                      'ask',
+                    await ContactSimPrefs.save(
+                      contactId: _contact.id,
+                      numbers: _contact.phones.map((p) => p.number),
+                      mode: 'ask',
                     );
                     if (mounted) {
                       setState(() {
@@ -580,12 +579,12 @@ class _ContactDetailScreenState extends State<ContactDetailScreen> {
                     title: Text(label),
                     subtitle: Text(l10n.simSlot(slot)),
                     onTap: () async {
-                      final prefs = await SharedPreferences.getInstance();
-                      await prefs.setString(
-                        'pref_sim_mode_${_contact.id}',
-                        'fixed',
+                      await ContactSimPrefs.save(
+                        contactId: _contact.id,
+                        numbers: _contact.phones.map((p) => p.number),
+                        mode: 'fixed',
+                        simIndex: idx,
                       );
-                      await prefs.setInt('pref_sim_${_contact.id}', idx);
                       if (mounted) {
                         setState(() {
                           _callingSimMode = 'fixed';

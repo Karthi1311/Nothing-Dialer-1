@@ -18,6 +18,8 @@ class CallActionReceiver : BroadcastReceiver() {
         const val ACTION_MISSED_CALL_BACK = "com.nothing.dialer.ACTION_MISSED_CALL_BACK"
         const val ACTION_MISSED_MESSAGE = "com.nothing.dialer.ACTION_MISSED_MESSAGE"
         const val ACTION_MISSED_DISMISS = "com.nothing.dialer.ACTION_MISSED_DISMISS"
+        const val ACTION_REMINDER_CALL_BACK = "com.nothing.dialer.ACTION_REMINDER_CALL_BACK"
+        const val ACTION_REMINDER_MESSAGE = "com.nothing.dialer.ACTION_REMINDER_MESSAGE"
         const val EXTRA_PHONE_NUMBER = "extra_phone_number"
     }
 
@@ -39,6 +41,22 @@ class CallActionReceiver : BroadcastReceiver() {
             }
             ACTION_MISSED_DISMISS -> {
                 MissedCallNotifier.clearAll(ctx)
+            }
+            ACTION_REMINDER_CALL_BACK -> {
+                val number = intent.getStringExtra(EXTRA_PHONE_NUMBER) ?: return
+                val id = intent.getIntExtra(CallReminderReceiver.EXTRA_REMINDER_ID, 0)
+                if (id > 0) {
+                    (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(id)
+                }
+                OutgoingCallHelper.placeCallWithDefaultSim(ctx, number)
+            }
+            ACTION_REMINDER_MESSAGE -> {
+                val number = intent.getStringExtra(EXTRA_PHONE_NUMBER) ?: return
+                val id = intent.getIntExtra(CallReminderReceiver.EXTRA_REMINDER_ID, 0)
+                if (id > 0) {
+                    (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(id)
+                }
+                openSms(ctx, number)
             }
             else -> handleInCallAction(ctx, action)
         }

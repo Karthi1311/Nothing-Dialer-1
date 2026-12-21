@@ -10,11 +10,32 @@ object DefaultSimResolver {
 
     /**
      * SIM index for placing a call from a context where the user cannot pick a SIM
-     * (e.g. missed-call notification). Uses global default when [MODE_FIXED], else 0.
+     * (e.g. missed-call notification, callback reminder, or external `ACTION_CALL`).
+     * Honors per-number saved SIM (`pref_sim_num_mode_<digits>`) before global default.
      */
-    fun resolveSimIndexForOutgoing(context: Context): Int {
+    fun resolveSimIndexForOutgoing(context: Context, number: String? = null): Int {
+        val explicit = resolveExplicitFixedSim(context, number)
+        return explicit ?: 0
+    }
+
+    /**
+     * Returns a fixed 0-based SIM index if the number (or global setting) specifies one,
+     * or `null` when the user has not forced a fixed SIM.
+     */
+    fun resolveExplicitFixedSim(context: Context, number: String? = null): Int? {
+        val numKey = CallNotesStore.normalizeNumberKey(number)
+        if (numKey.isNotEmpty()) {
+            val numMode = FlutterPrefs.getString(context, "pref_sim_num_mode_$numKey")
+            if (numMode == MODE_FIXED) {
+                val numIdx = FlutterPrefs.getInt(context, "pref_sim_num_$numKey")
+                if (numIdx != null && numIdx >= 0) return numIdx
+            } else if (numMode == "ask") {
+                return null
+            }
+        }
         val mode = FlutterPrefs.getString(context, KEY_MODE) ?: "ask"
-        if (mode != MODE_FIXED) return 0
-        return FlutterPrefs.getInt(context, KEY_INDEX) ?: 0
+        if (mode != MODE_FIXED) return null
+        val idx = FlutterPrefs.getInt(context, KEY_INDEX)
+        return idx?.takeIf { it >= 0 }
     }
 }

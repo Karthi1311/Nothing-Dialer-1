@@ -32,6 +32,7 @@ import '../services/call_display_prefs.dart';
 import '../services/incoming_ui_prefs.dart';
 import '../services/contact_photo_style.dart';
 import '../services/dialer_launch_prefs.dart';
+import '../services/glass_ui_prefs.dart';
 import '../services/contacts_cache.dart';
 import '../services/dialer_contacts_loader.dart';
 import 'call_display_settings_sheet.dart';
@@ -2520,6 +2521,21 @@ class _SettingsScreenState extends State<SettingsScreen>
                                 title: l10n.theme,
                                 subtitle: themeSubtitle,
                                 onTap: () => _showThemeModePicker(),
+                              ),
+                            if (showTheme)
+                              ValueListenableBuilder<bool>(
+                                valueListenable: GlassUiPrefs.enabledNotifier,
+                                builder: (context, glassOn, _) {
+                                  return _SettingsTile(
+                                    icon: Icons.blur_on_rounded,
+                                    title: l10n.glassUiTitle,
+                                    subtitle: glassOn
+                                        ? l10n.glassUiSubtitleOn
+                                        : l10n.glassUiSubtitleOff,
+                                    onTap: () =>
+                                        GlassUiPrefs.setEnabled(!glassOn),
+                                  );
+                                },
                               ),
                             if (showFont)
                               ListenableBuilder(

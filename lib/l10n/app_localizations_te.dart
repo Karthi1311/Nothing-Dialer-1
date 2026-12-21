@@ -2222,6 +2222,84 @@ class AppLocalizationsTe extends AppLocalizations {
       'Local discovery is taking longer than usual — check VPN/hotspot or enter port manually.';
 
   @override
+  String get glassUiTitle => 'Frosted glass overlays';
+
+  @override
+  String get glassUiSubtitleOn =>
+      'Glass blur on bottom bar, call controls, and sheets';
+
+  @override
+  String get glassUiSubtitleOff => 'Flat solid surfaces (lowest battery use)';
+
+  @override
+  String historyDefaultSimLabel(String label) {
+    return 'Default SIM: $label';
+  }
+
+  @override
+  String get historyDefaultSimGlobal => 'Global';
+
+  @override
+  String get historyDefaultSimAsk => 'Always ask';
+
+  @override
+  String get historyDefaultSimPickerTitle => 'Default SIM for this contact';
+
+  @override
+  String get historyActionCall => 'Call';
+
+  @override
+  String get historyActionRemind => 'Remind me';
+
+  @override
+  String get historyActionMessage => 'Message';
+
+  @override
+  String get historyRemindTitle => 'Remind to call back';
+
+  @override
+  String get historyRemind30Min => '30 min';
+
+  @override
+  String get historyRemind1Hr => '1 hr';
+
+  @override
+  String get historyRemindTonight => 'Tonight';
+
+  @override
+  String get historyRemindCustom => 'Custom';
+
+  @override
+  String historyRemindScheduled(String time) {
+    return 'Reminder set for $time';
+  }
+
+  @override
+  String historyReminderUpcoming(String time) {
+    return 'Reminder: $time';
+  }
+
+  @override
+  String historyNoteChip(String text) {
+    return 'Note: $text';
+  }
+
+  @override
+  String get historyAddNote => 'Add note';
+
+  @override
+  String get historyEditNote => 'Edit note';
+
+  @override
+  String get historyNoteHint => 'Write a short note for this call';
+
+  @override
+  String get historyNoteSaved => 'Note saved';
+
+  @override
+  String get historyNoteDeleted => 'Note removed';
+
+  @override
   String get callRecordingModeOff => 'Off';
 
   @override

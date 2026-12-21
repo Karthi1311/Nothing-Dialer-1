@@ -36,7 +36,7 @@ object OutgoingCallHelper {
             return
         }
 
-        val simIndex = DefaultSimResolver.resolveSimIndexForOutgoing(app)
+        val simIndex = DefaultSimResolver.resolveSimIndexForOutgoing(app, cleaned)
         val uri = TelUris.fromNumber(cleaned)
         val tm = app.getSystemService(TelecomManager::class.java) ?: return
 

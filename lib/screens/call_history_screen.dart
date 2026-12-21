@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:call_log/call_log.dart';
 import 'package:intl/intl.dart';
 import 'package:nothing_dialer/l10n/app_localizations.dart';
@@ -8,13 +9,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../extensions/dialer_text_style.dart';
 import '../main.dart' as main_app;
 import '../services/app_font_config.dart';
+import '../services/call_notes_service.dart';
+import '../services/call_reminder_service.dart';
+import '../services/contact_sim_prefs.dart';
 import '../services/l10n_format.dart';
 import '../services/native_call_log.dart';
 import '../services/recording_library_service.dart';
 import '../services/sim_icon_colors.dart';
 import '../widgets/dialer_font_scope.dart';
+import '../widgets/glass_surface.dart';
 import '../widgets/inline_call_player.dart';
 import '../widgets/sim_badge.dart';
+import 'sim_picker_sheet.dart';
 
 /// Shows detailed call history for a single phone number, grouped by date,
 /// with summary stats, type filters, call time ranges, SIM badges, and
@@ -22,12 +28,14 @@ import '../widgets/sim_badge.dart';
 class CallHistoryScreen extends StatefulWidget {
   final String number;
   final String? contactName;
+  final String? contactId;
   final bool initialSelectionMode;
 
   const CallHistoryScreen({
     super.key,
     required this.number,
     this.contactName,
+    this.contactId,
     this.initialSelectionMode = false,
   });
 
@@ -39,8 +47,14 @@ enum _HistoryFilter { all, incoming, outgoing, missed }
 
 class _CallHistoryScreenState extends State<CallHistoryScreen>
     with WidgetsBindingObserver {
+  static const _controlChannel = MethodChannel('nothing_dialer/control');
+
   List<CallLogEntry> _entries = [];
   Map<String, CallRecordingItem> _matchedRecordings = {};
+  Map<String, CallNoteEntry> _matchedNotes = {};
+  List<CallReminderItem> _reminders = [];
+  List<Map<dynamic, dynamic>> _sims = [];
+  ContactSimPref _simPref = ContactSimPref.system;
   String? _expandedEntryKey;
   _HistoryFilter _filter = _HistoryFilter.all;
   bool _loading = true;
@@ -147,12 +161,32 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
       } catch (_) {}
 
       final matched = _matchRecordingsToEntries(filtered, recs);
+      final notes = await CallNotesService.getForNumber(widget.number);
+      final matchedNotes = _matchNotesToEntries(filtered, notes);
+      final reminders = await CallReminderService.listForNumber(widget.number);
+      final simPref = await ContactSimPrefs.load(
+        contactId: widget.contactId,
+        number: widget.number,
+      );
+      List<Map<dynamic, dynamic>> sims = const [];
+      try {
+        final rawSims = await _controlChannel.invokeMethod<List<dynamic>>(
+          'getSimCards',
+        );
+        if (rawSims != null) {
+          sims = [for (final s in rawSims) if (s is Map) s];
+        }
+      } catch (_) {}
 
       if (mounted) {
         final validKeys = filtered.map(_entryKey).toSet();
         setState(() {
           _entries = filtered;
           _matchedRecordings = matched;
+          _matchedNotes = matchedNotes;
+          _reminders = reminders;
+          _simPref = simPref;
+          _sims = sims;
           _hasAudioPermission = hasAudioPerm;
           _selectedKeys.removeWhere((k) => !validKeys.contains(k));
           if (_expandedEntryKey != null &&
@@ -198,6 +232,415 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
         return e.callType == CallType.missed ||
             e.callType == CallType.rejected;
     }
+  }
+
+  Map<String, CallNoteEntry> _matchNotesToEntries(
+    List<CallLogEntry> entries,
+    List<CallNoteEntry> notes,
+  ) {
+    final matched = <String, CallNoteEntry>{};
+    for (final note in notes) {
+      if (note.key.startsWith('id:')) {
+        final id = note.key.substring(3);
+        for (final e in entries) {
+          if (e.id == id) {
+            matched[_entryKey(e)] = note;
+            break;
+          }
+        }
+        continue;
+      }
+      final noteTs = note.timestampMs;
+      if (noteTs <= 0) continue;
+      CallLogEntry? best;
+      int bestDiff = 1 << 60;
+      for (final e in entries) {
+        final key = _entryKey(e);
+        if (matched.containsKey(key)) continue;
+        final start = e.timestamp ?? 0;
+        final diff = (noteTs - start).abs();
+        if (diff <= 120000 && diff < bestDiff) {
+          bestDiff = diff;
+          best = e;
+        }
+      }
+      if (best != null) matched[_entryKey(best)] = note;
+    }
+    return matched;
+  }
+
+  String _defaultSimPillLabel(AppLocalizations l10n) {
+    if (_simPref.mode == 'ask') return l10n.historyDefaultSimAsk;
+    if (_simPref.mode == 'fixed' && _simPref.simIndex != null) {
+      final idx = _simPref.simIndex!;
+      if (idx >= 0 && idx < _sims.length) {
+        final rawLabel = (_sims[idx]['label'] as String?)?.trim();
+        if (rawLabel != null && rawLabel.isNotEmpty) return rawLabel;
+      }
+      return l10n.simSlot(idx + 1);
+    }
+    return l10n.historyDefaultSimGlobal;
+  }
+
+  Future<void> _pickDefaultSim() async {
+    final l10n = AppLocalizations.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final choice = await showModalBottomSheet<({String mode, int? index})>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: GlassSurface(
+            borderRadius: BorderRadius.circular(24),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                  child: Text(
+                    l10n.historyDefaultSimPickerTitle,
+                    style: TextStyle(
+                      color: cs.onSurface,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                ListTile(
+                  leading: Icon(Icons.settings_rounded, color: cs.onSurfaceVariant),
+                  title: Text(l10n.historyDefaultSimGlobal),
+                  trailing: _simPref.mode == 'system'
+                      ? Icon(Icons.check_rounded, color: cs.primary)
+                      : null,
+                  onTap: () => Navigator.pop(ctx, (mode: 'system', index: null)),
+                ),
+                ListTile(
+                  leading: Icon(Icons.help_outline_rounded, color: cs.onSurfaceVariant),
+                  title: Text(l10n.historyDefaultSimAsk),
+                  trailing: _simPref.mode == 'ask'
+                      ? Icon(Icons.check_rounded, color: cs.primary)
+                      : null,
+                  onTap: () => Navigator.pop(ctx, (mode: 'ask', index: null)),
+                ),
+                for (int i = 0; i < _sims.length; i++)
+                  ListTile(
+                    leading: Icon(Icons.sim_card_outlined, color: cs.primary),
+                    title: Text(
+                      (_sims[i]['label'] as String?)?.trim().isNotEmpty == true
+                          ? (_sims[i]['label'] as String).trim()
+                          : l10n.simSlot(i + 1),
+                    ),
+                    trailing: _simPref.mode == 'fixed' && _simPref.simIndex == i
+                        ? Icon(Icons.check_rounded, color: cs.primary)
+                        : null,
+                    onTap: () => Navigator.pop(ctx, (mode: 'fixed', index: i)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    await ContactSimPrefs.save(
+      contactId: widget.contactId,
+      numbers: [widget.number],
+      mode: choice.mode,
+      simIndex: choice.index,
+    );
+    setState(() {
+      _simPref = ContactSimPref(mode: choice.mode, simIndex: choice.index);
+    });
+  }
+
+  Future<void> _placeCallFromHistory() async {
+    final simIndex = await showSimPicker(
+      context,
+      number: widget.number,
+      contactId: widget.contactId,
+    );
+    if (simIndex == null || !mounted) return;
+    try {
+      await _controlChannel.invokeMethod('placeCallWithSim', {
+        'number': widget.number,
+        'simIndex': simIndex,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _openSmsFromHistory() async {
+    try {
+      await _controlChannel.invokeMethod('openSmsApp', {
+        'number': widget.number,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _openReminderSheet() async {
+    final l10n = AppLocalizations.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final noteCtrl = TextEditingController();
+    final now = DateTime.now();
+    final tonight = DateTime(now.year, now.month, now.day, 20, 0).isAfter(now)
+        ? DateTime(now.year, now.month, now.day, 20, 0)
+        : DateTime(now.year, now.month, now.day + 1, 9, 0);
+
+    final picked = await showModalBottomSheet<DateTime>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: GlassSurface(
+              borderRadius: BorderRadius.circular(26),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.historyRemindTitle,
+                    style: TextStyle(
+                      color: cs.onSurface,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ActionChip(
+                        label: Text(l10n.historyRemind30Min),
+                        onPressed: () => Navigator.pop(
+                          ctx,
+                          DateTime.now().add(const Duration(minutes: 30)),
+                        ),
+                      ),
+                      ActionChip(
+                        label: Text(l10n.historyRemind1Hr),
+                        onPressed: () => Navigator.pop(
+                          ctx,
+                          DateTime.now().add(const Duration(hours: 1)),
+                        ),
+                      ),
+                      ActionChip(
+                        label: Text(l10n.historyRemindTonight),
+                        onPressed: () => Navigator.pop(ctx, tonight),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.schedule_rounded, size: 16),
+                        label: Text(l10n.historyRemindCustom),
+                        onPressed: () async {
+                          final d = await showDatePicker(
+                            context: ctx,
+                            firstDate: now,
+                            lastDate: now.add(const Duration(days: 365)),
+                            initialDate: now,
+                          );
+                          if (d == null || !ctx.mounted) return;
+                          final t = await showTimePicker(
+                            context: ctx,
+                            initialTime: TimeOfDay.fromDateTime(
+                              now.add(const Duration(minutes: 30)),
+                            ),
+                          );
+                          if (t == null || !ctx.mounted) return;
+                          final dt = DateTime(
+                            d.year,
+                            d.month,
+                            d.day,
+                            t.hour,
+                            t.minute,
+                          );
+                          Navigator.pop(ctx, dt);
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: noteCtrl,
+                    decoration: InputDecoration(
+                      hintText: l10n.historyNoteHint,
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final noteText = noteCtrl.text.trim();
+    noteCtrl.dispose();
+    if (picked == null || !mounted) return;
+    if (!picked.isAfter(DateTime.now())) return;
+
+    await Permission.notification.request();
+    final created = await CallReminderService.schedule(
+      number: widget.number,
+      contactName: widget.contactName,
+      triggerAt: picked,
+      note: noteText.isEmpty ? null : noteText,
+    );
+    if (!mounted) return;
+    if (created != null) {
+      final fmt = DateFormat.MMMd().add_jm().format(picked);
+      setState(() => _reminders = [..._reminders, created]);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.historyRemindScheduled(fmt))),
+      );
+    }
+  }
+
+  Future<void> _editNoteForEntry(CallLogEntry entry) async {
+    final l10n = AppLocalizations.of(context);
+    final key = _entryKey(entry);
+    final existing = _matchedNotes[key];
+    final ctrl = TextEditingController(text: existing?.text ?? '');
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(existing != null ? l10n.historyEditNote : l10n.historyAddNote),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          maxLines: 3,
+          decoration: InputDecoration(
+            hintText: l10n.historyNoteHint,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          if (existing != null)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, '__DELETE__'),
+              child: Text(
+                l10n.delete,
+                style: const TextStyle(color: Color(0xFFFF453A)),
+              ),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: Text(l10n.save),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (result == null || !mounted) return;
+
+    if (result == '__DELETE__' || result.isEmpty) {
+      if (existing != null) {
+        await CallNotesService.delete(existing.key);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.historyNoteDeleted)),
+          );
+          await _loadHistory();
+        }
+      }
+      return;
+    }
+
+    final ok = await CallNotesService.save(
+      number: widget.number,
+      timestampMs: entry.timestamp ?? DateTime.now().millisecondsSinceEpoch,
+      callLogId: entry.id,
+      text: result,
+    );
+    if (ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.historyNoteSaved)),
+      );
+      await _loadHistory();
+    }
+  }
+
+  Widget _buildQuickActionsRow(AppLocalizations l10n, ColorScheme cs) {
+    final locale = Localizations.localeOf(context).toString();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _placeCallFromHistory,
+                  icon: const Icon(Icons.call_outlined, size: 18),
+                  label: Text(l10n.historyActionCall),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: _openReminderSheet,
+                  icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                  label: Text(
+                    l10n.historyActionRemind,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _openSmsFromHistory,
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
+                  label: Text(l10n.historyActionMessage),
+                ),
+              ),
+            ],
+          ),
+          if (_sims.length > 1 || _simPref.mode != 'system') ...[
+            const SizedBox(height: 8),
+            ActionChip(
+              avatar: Icon(Icons.sim_card_outlined, size: 16, color: cs.primary),
+              label: Text(l10n.historyDefaultSimLabel(_defaultSimPillLabel(l10n))),
+              onPressed: _pickDefaultSim,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+          for (final r in _reminders) ...[
+            const SizedBox(height: 6),
+            InputChip(
+              avatar: Icon(Icons.alarm_rounded, size: 16, color: cs.primary),
+              label: Text(
+                l10n.historyReminderUpcoming(
+                  DateFormat.MMMd(locale)
+                      .add_jm()
+                      .format(DateTime.fromMillisecondsSinceEpoch(r.triggerAtMs)),
+                ),
+              ),
+              onDeleted: () async {
+                await CallReminderService.cancel(r.id);
+                if (mounted) {
+                  setState(() => _reminders = _reminders.where((x) => x.id != r.id).toList());
+                }
+              },
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _buildSummaryCard(AppLocalizations l10n, ColorScheme cs) {
@@ -545,6 +988,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
     return ListView(
       padding: const EdgeInsets.only(top: 4, bottom: 24),
       children: [
+        _buildQuickActionsRow(l10n, cs),
         _buildSummaryCard(l10n, cs),
         if (!_loading && !_hasAudioPermission)
           Padding(
@@ -643,6 +1087,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
 
     final key = _entryKey(entry);
     final rec = _matchedRecordings[key];
+    final note = _matchedNotes[key];
     final isSelected = _selectedKeys.contains(key);
     final isExpanded = !_selectionMode && rec != null && _expandedEntryKey == key;
 
@@ -758,8 +1203,24 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                     },
                   ),
                 ],
+                if (!_selectionMode) ...[
+                  IconButton(
+                    tooltip: note != null ? l10n.historyEditNote : l10n.historyAddNote,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    padding: EdgeInsets.zero,
+                    icon: Icon(
+                      note != null
+                          ? Icons.sticky_note_2_rounded
+                          : Icons.edit_note_rounded,
+                      size: 19,
+                      color: note != null ? cs.primary : cs.onSurfaceVariant,
+                    ),
+                    onPressed: () => _editNoteForEntry(entry),
+                  ),
+                ],
                 if (!_selectionMode && rec != null) ...[
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 2),
                   Icon(
                     isExpanded
                         ? Icons.expand_less_rounded
@@ -772,6 +1233,36 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
             ),
           ),
         ),
+        if (!_selectionMode && note != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(68, 0, 16, 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => _editNoteForEntry(entry),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: cs.primaryContainer.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: cs.primary.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Text(
+                    l10n.historyNoteChip(note.text),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.dialerTextStyle(
+                      DialerFontRole.secondary,
+                      TextStyle(color: cs.onSurface, fontSize: 12),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (isExpanded)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),

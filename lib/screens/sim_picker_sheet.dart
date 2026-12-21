@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../extensions/dialer_text_style.dart';
 import '../services/app_font_config.dart';
+import '../services/contact_sim_prefs.dart';
 import '../widgets/settings_picker_sheet.dart';
 import '../widgets/sim_badge.dart';
 
@@ -24,6 +25,8 @@ const String kDefaultSimModeFixed = 'fixed';
 Future<int?> showSimPicker(
   BuildContext context, {
   bool rememberChoice = true,
+  String? number,
+  String? contactId,
 }) async {
   const channel = MethodChannel('nothing_dialer/control');
 
@@ -48,13 +51,27 @@ Future<int?> showSimPicker(
     return 0;
   }
 
-  final mode = prefs.getString(kDefaultSimModeKey) ?? kDefaultSimModeAsk;
-  final savedIdx = prefs.getInt(kDefaultSimIndexKey);
-  if (mode == kDefaultSimModeFixed &&
-      savedIdx != null &&
-      savedIdx >= 0 &&
-      savedIdx < sims.length) {
-    return savedIdx;
+  final contactPref = await ContactSimPrefs.load(
+    contactId: contactId,
+    number: number,
+    existingPrefs: prefs,
+  );
+  if (contactPref.mode == 'fixed' &&
+      contactPref.simIndex != null &&
+      contactPref.simIndex! >= 0 &&
+      contactPref.simIndex! < sims.length) {
+    return contactPref.simIndex!;
+  }
+
+  if (contactPref.mode != 'ask') {
+    final mode = prefs.getString(kDefaultSimModeKey) ?? kDefaultSimModeAsk;
+    final savedIdx = prefs.getInt(kDefaultSimIndexKey);
+    if (mode == kDefaultSimModeFixed &&
+        savedIdx != null &&
+        savedIdx >= 0 &&
+        savedIdx < sims.length) {
+      return savedIdx;
+    }
   }
 
   if (sims.length == 1) {

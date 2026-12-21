@@ -215,6 +215,11 @@ class InCallActivity : Activity() {
     private lateinit var moreBtn: LinearLayout
     private lateinit var moreIcon: ImageView
     private lateinit var moreLabel: TextView
+    private lateinit var quickNotePill: LinearLayout
+    private lateinit var quickNoteLabel: TextView
+    private var glassUiEnabled: Boolean = true
+    private var currentCallNoteText: String = ""
+    private var currentCallStartMs: Long = 0L
 
     // Keypad
     private var isKeypadVisible = false
@@ -953,6 +958,11 @@ class InCallActivity : Activity() {
                 isKeypadVisible = false
                 if (::keypadContainer.isInitialized) keypadContainer.visibility = View.GONE
             }
+            currentCallStartMs = call.details?.creationTimeMillis?.takeIf { it > 0 }
+                ?: System.currentTimeMillis()
+            val noteNum = call.details?.handle?.schemeSpecificPart ?: ""
+            currentCallNoteText = CallNotesStore.getNoteText(this, noteNum, currentCallStartMs).orEmpty()
+            updateQuickNotePill()
         }
 
         selectedSimLabel = getSimLabelForCall(call)
@@ -3251,6 +3261,7 @@ class InCallActivity : Activity() {
     // ── Build UI ──────────────────────────────────────────────────────────────
 
     private fun buildUI(theme: ThemeColors) {
+        glassUiEnabled = FlutterPrefs.getBool(this, "glass_ui_enabled") ?: true
         rootLayout = FrameLayout(this).apply {
             setBackgroundColor(theme.background)
             layoutDirection = View.LAYOUT_DIRECTION_LTR
@@ -3262,6 +3273,15 @@ class InCallActivity : Activity() {
                 FrameLayout.LayoutParams.MATCH_PARENT,
             )
             scaleType = ImageView.ScaleType.CENTER_CROP
+            if (glassUiEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setRenderEffect(
+                    android.graphics.RenderEffect.createBlurEffect(
+                        24f,
+                        24f,
+                        android.graphics.Shader.TileMode.CLAMP,
+                    ),
+                )
+            }
             visibility = View.GONE
         }
         callPhotoScrimView = View(this).apply {
@@ -3554,6 +3574,8 @@ class InCallActivity : Activity() {
             updateKeypadBottomMargin()
         }
 
+        bottomControlsContainer.addView(buildQuickNotePill(theme))
+        bottomControlsContainer.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, dp(10)) })
         bottomControlsContainer.addView(buildControlsGrid(theme))
         bottomControlsContainer.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, dp(18)) })
         bottomControlsContainer.addView(buildEndCallButton(theme))
@@ -3567,9 +3589,106 @@ class InCallActivity : Activity() {
         setContentView(rootLayout)
     }
 
+    private fun buildQuickNotePill(theme: ThemeColors): LinearLayout {
+        quickNoteLabel = TextView(this).apply {
+            text = getString(R.string.in_call_note_placeholder)
+            setTextColor(if (theme.isLight) Color.parseColor("#CC111114") else Color.parseColor("#DDEFEFEF"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(8)
+            }
+        }
+        val icon = ImageView(this).apply {
+            setImageResource(android.R.drawable.ic_menu_edit)
+            setColorFilter(if (theme.isLight) Color.parseColor("#AA111114") else Color.parseColor("#CCFFFFFF"))
+            layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
+        }
+        quickNotePill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(999).toFloat()
+                if (glassUiEnabled) {
+                    setColor(Color.parseColor(if (theme.isLight) "#B8FFFFFF" else "#8A1C1C22"))
+                    setStroke(dp(1), Color.parseColor(if (theme.isLight) "#22000000" else "#28FFFFFF"))
+                } else {
+                    setColor(theme.surfaceContainer)
+                }
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                leftMargin = dp(24)
+                rightMargin = dp(24)
+            }
+            addView(icon)
+            addView(quickNoteLabel)
+            setOnClickListener { showQuickNoteDialog(theme) }
+        }
+        return quickNotePill
+    }
+
+    private fun updateQuickNotePill() {
+        if (!::quickNoteLabel.isInitialized) return
+        quickNoteLabel.text = if (currentCallNoteText.isNotBlank()) {
+            currentCallNoteText
+        } else {
+            getString(R.string.in_call_note_placeholder)
+        }
+    }
+
+    private fun showQuickNoteDialog(theme: ThemeColors) {
+        val call = boundCall ?: GlyphInCallService.currentCall ?: return
+        val number = call.details?.handle?.schemeSpecificPart?.trim().orEmpty()
+        if (number.isEmpty()) return
+        val ts = if (currentCallStartMs > 0) {
+            currentCallStartMs
+        } else {
+            call.details?.creationTimeMillis?.takeIf { it > 0 } ?: System.currentTimeMillis()
+        }
+        val input = android.widget.EditText(this).apply {
+            setText(currentCallNoteText)
+            setSelection(text?.length ?: 0)
+            hint = getString(R.string.in_call_note_hint)
+            maxLines = 4
+            setTextColor(theme.onSurface)
+            setHintTextColor(theme.onSurfaceVariant)
+            setPadding(dp(20), dp(14), dp(20), dp(14))
+        }
+        val dlg = android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.in_call_note_dialog_title)
+            .setView(input)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.in_call_note_save) { _, _ ->
+                val text = input.text?.toString()?.trim().orEmpty()
+                currentCallNoteText = text
+                CallNotesStore.saveNote(this, number, ts, text)
+                updateQuickNotePill()
+                Toast.makeText(this, getString(R.string.in_call_note_saved), Toast.LENGTH_SHORT).show()
+            }
+            .create()
+        dismissActiveDialog()
+        activeDialog = dlg
+        dlg.show()
+    }
+
     private fun buildControlsGrid(theme: ThemeColors): LinearLayout {
         val grid = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            if (glassUiEnabled) {
+                setPadding(dp(10), dp(16), dp(10), dp(16))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(28).toFloat()
+                    setColor(Color.parseColor(if (theme.isLight) "#B8FFFFFF" else "#8A1C1C22"))
+                    setStroke(dp(1), Color.parseColor(if (theme.isLight) "#22000000" else "#26FFFFFF"))
+                }
+            }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,

@@ -417,6 +417,58 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                 }
+                "getCallNotesForNumber" -> {
+                    val number = call.argument<String>("number") ?: ""
+                    val appCtx = applicationContext
+                    runOnIo(result, "CALL_NOTES_LOAD") {
+                        CallNotesStore.getNotesForNumber(appCtx, number)
+                    }
+                }
+                "saveCallNote" -> {
+                    val number = call.argument<String>("number") ?: ""
+                    val timestampMs = (call.argument<Number>("timestampMs"))?.toLong() ?: 0L
+                    val callLogId = call.argument<String>("callLogId")
+                    val text = call.argument<String>("text") ?: ""
+                    val appCtx = applicationContext
+                    runOnIo(result, "CALL_NOTES_SAVE") {
+                        CallNotesStore.saveNote(appCtx, number, timestampMs, text, callLogId)
+                    }
+                }
+                "deleteCallNote" -> {
+                    val key = call.argument<String>("key") ?: ""
+                    val appCtx = applicationContext
+                    runOnIo(result, "CALL_NOTES_DELETE") {
+                        CallNotesStore.deleteNote(appCtx, key)
+                    }
+                }
+                "scheduleCallReminder" -> {
+                    val number = call.argument<String>("number") ?: ""
+                    val contactName = call.argument<String>("contactName")
+                    val triggerAtMs = (call.argument<Number>("triggerAtMs"))?.toLong() ?: 0L
+                    val note = call.argument<String>("note")
+                    if (number.isBlank() || triggerAtMs <= System.currentTimeMillis()) {
+                        result.success(null)
+                    } else {
+                        result.success(
+                            CallReminderStore.schedule(
+                                this@MainActivity,
+                                number,
+                                contactName,
+                                triggerAtMs,
+                                note,
+                            ),
+                        )
+                    }
+                }
+                "cancelCallReminder" -> {
+                    val id = call.argument<Int>("id") ?: 0
+                    if (id > 0) CallReminderStore.cancel(this@MainActivity, id)
+                    result.success(true)
+                }
+                "getCallRemindersForNumber" -> {
+                    val number = call.argument<String>("number") ?: ""
+                    result.success(CallReminderStore.getForNumber(this@MainActivity, number))
+                }
                 else -> result.notImplemented()
             }
         }
@@ -1164,13 +1216,7 @@ class MainActivity : FlutterActivity() {
         try {
             val accounts = tm.callCapablePhoneAccounts
             val extras = Bundle()
-            val fixedDefault = simIndex == null &&
-                FlutterPrefs.getString(this, "default_sim_mode") == "fixed"
-            val effectiveSimIndex = when {
-                simIndex != null -> simIndex
-                fixedDefault -> DefaultSimResolver.resolveSimIndexForOutgoing(this)
-                else -> null
-            }
+            val effectiveSimIndex = simIndex ?: DefaultSimResolver.resolveExplicitFixedSim(this, number)
             if (effectiveSimIndex != null && effectiveSimIndex in accounts.indices) {
                 extras.putParcelable(
                     TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,

@@ -36,8 +36,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get callListsSection => 'Дуудлагын жагсаалт';
 
   @override
-  String get contactsAndRecentsSection =>
-      'Харилцагчид болон сүүлийн үеийн хүмүүс';
+  String get contactsAndRecentsSection => 'Харилцагчид болон сүүлийн үеийн хүмүүс';
 
   @override
   String get glyphCallingSection => 'Глиф - дуудаж байна';
@@ -103,12 +102,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get fontNoto => 'Noto';
 
   @override
-  String get fontNotoInfo =>
-      'Зарим фонт бүх бичгийн системийг дэмждэггүй. Бүх хэлийг зөв харуулахын тулд энэ багцыг татаж авна уу.';
+  String get fontNotoInfo => 'Зарим фонт бүх бичгийн системийг дэмждэггүй. Бүх хэлийг зөв харуулахын тулд энэ багцыг татаж авна уу.';
 
   @override
-  String get fontNotoAlreadyDownloaded =>
-      'Эдгээр фонтыг энэ төхөөрөмжид аль хэдийн татсан байна.';
+  String get fontNotoAlreadyDownloaded => 'Эдгээр фонтыг энэ төхөөрөмжид аль хэдийн татсан байна.';
 
   @override
   String get fontNotoDownload => 'Олон хэлний фонт';
@@ -120,12 +117,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get fontNotoReady => 'Татсан';
 
   @override
-  String get fontNotoDownloadFailed =>
-      'Фонт татаж чадсангүй. Холболтоо шалгаад дахин оролдоно уу.';
+  String get fontNotoDownloadFailed => 'Фонт татаж чадсангүй. Холболтоо шалгаад дахин оролдоно уу.';
 
   @override
-  String get fontNotoUseAfterDownload =>
-      'Бүрэн хэлний дэмжлэгт олон хэлний фонт татна уу';
+  String get fontNotoUseAfterDownload => 'Бүрэн хэлний дэмжлэгт олон хэлний фонт татна уу';
 
   @override
   String get fontPickerTitle => 'Фонт';
@@ -143,8 +138,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get fontApplyEntireApp => 'Бүхэл бүтэн програм';
 
   @override
-  String get fontApplyEntireAppSubtitle =>
-      'Дуудлага хийх гэх мэт хаа сайгүй ижил фонт';
+  String get fontApplyEntireAppSubtitle => 'Дуудлага хийх гэх мэт хаа сайгүй ижил фонт';
 
   @override
   String get fontApplyTitlesOnly => 'Гарчиг ба гарчиг';
@@ -156,15 +150,13 @@ class AppLocalizationsMn extends AppLocalizations {
   String get fontApplyCustomize => 'Тохируулах';
 
   @override
-  String get fontApplyCustomizeSubtitle =>
-      'Дэлгэц болон текстийн төрлөөр фонт сонгоно уу';
+  String get fontApplyCustomizeSubtitle => 'Дэлгэц болон текстийн төрлөөр фонт сонгоно уу';
 
   @override
   String get fontCustomizeSection => 'Дэлгэцээр тохируулах';
 
   @override
-  String get fontCustomizeScreenHint =>
-      'Текст бүрийн загварт фонт сонгоно уу. Өөрчлөгдөөгүй хэв маяг нь дээрх програмын фонтыг ашигладаг.';
+  String get fontCustomizeScreenHint => 'Текст бүрийн загварт фонт сонгоно уу. Өөрчлөгдөөгүй хэв маяг нь дээрх програмын фонтыг ашигладаг.';
 
   @override
   String get fontResetScreen => 'Дахин тохируулах';
@@ -190,8 +182,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get fontCustomizeEditScreens => 'Дэлгэц бүрийн фонтыг засах';
 
   @override
-  String get fontCustomizeEditScreensSubtitle =>
-      'Дэлгэц дээр товшоод текстийн хэв маягийг тохируулна уу';
+  String get fontCustomizeEditScreensSubtitle => 'Дэлгэц дээр товшоод текстийн хэв маягийг тохируулна уу';
 
   @override
   String fontCustomizeScreensCount(int count) {
@@ -295,8 +286,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get fontTextSizeContent => 'Үндсэн текст';
 
   @override
-  String get fontTextSizeHint =>
-      'Одоогийн хэмжээ дунд байна. Шаардлагатай бол жижиг эсвэл томруулна.';
+  String get fontTextSizeHint => 'Одоогийн хэмжээ дунд байна. Шаардлагатай бол жижиг эсвэл томруулна.';
 
   @override
   String get fontTextSizeDefault => 'Өгөгдмөл';
@@ -341,22 +331,19 @@ class AppLocalizationsMn extends AppLocalizations {
   String get contactPhotoModeOff => 'Унтраах';
 
   @override
-  String get contactPhotoModeOffSubtitle =>
-      'Зөвхөн эхний үсгийг харуулах, холбоо барих зураг байхгүй';
+  String get contactPhotoModeOffSubtitle => 'Зөвхөн эхний үсгийг харуулах, холбоо барих зураг байхгүй';
 
   @override
   String get contactPhotoModeAvatar => 'Аватар';
 
   @override
-  String get contactPhotoModeAvatarSubtitle =>
-      'Жагсаалт болон дуудлагад дүрс болгон хайчилж авсан зургуудыг харуулах';
+  String get contactPhotoModeAvatarSubtitle => 'Жагсаалт болон дуудлагад дүрс болгон хайчилж авсан зургуудыг харуулах';
 
   @override
   String get contactPhotoModeFullscreen => 'Бүтэн дэлгэц';
 
   @override
-  String get contactPhotoModeFullscreenSubtitle =>
-      'Дэлгэрэнгүй мэдээлэл болон дуудлагын дэлгэц дээр харилцагчийн зургийг дэвсгэр болгон ашиглаарай';
+  String get contactPhotoModeFullscreenSubtitle => 'Дэлгэрэнгүй мэдээлэл болон дуудлагын дэлгэц дээр харилцагчийн зургийг дэвсгэр болгон ашиглаарай';
 
   @override
   String get contactPhotoFullscreenPlacementSection => 'Дэвсгэрийн байрлал';
@@ -365,36 +352,31 @@ class AppLocalizationsMn extends AppLocalizations {
   String get contactPhotoFullscreenPlacementFull => 'Бүтэн дэлгэц';
 
   @override
-  String get contactPhotoFullscreenPlacementFullSubtitle =>
-      'Зураг агуулгын ард дэлгэцийг бүхэлд нь дүүргэнэ';
+  String get contactPhotoFullscreenPlacementFullSubtitle => 'Зураг агуулгын ард дэлгэцийг бүхэлд нь дүүргэнэ';
 
   @override
   String get contactPhotoFullscreenPlacementTop => 'Дээд хэсэг';
 
   @override
-  String get contactPhotoFullscreenPlacementTopSubtitle =>
-      'Зураг дээд хагаст, бага томруулна, царай илүү харагдана';
+  String get contactPhotoFullscreenPlacementTopSubtitle => 'Зураг дээд хагаст, бага томруулна, царай илүү харагдана';
 
   @override
   String get contactPhotoFullscreenPlacementCenter => 'Голд';
 
   @override
-  String get contactPhotoFullscreenPlacementCenterSubtitle =>
-      'Зураг дэлгэцийн босоо голд байрлана';
+  String get contactPhotoFullscreenPlacementCenterSubtitle => 'Зураг дэлгэцийн босоо голд байрлана';
 
   @override
   String get contactPhotoFullscreenPlacementBottom => 'Доод хэсэг';
 
   @override
-  String get contactPhotoFullscreenPlacementBottomSubtitle =>
-      'Зураг дэлгэцийн доод хагаст';
+  String get contactPhotoFullscreenPlacementBottomSubtitle => 'Зураг дэлгэцийн доод хагаст';
 
   @override
   String get contactAvatarShape => 'Аватар хэлбэр';
 
   @override
-  String get contactAvatarShapeSubtitle =>
-      'Харилцагчид, дуртай болон дуудлагын дэлгэц дээрх аватаруудад ашигладаг дүрс';
+  String get contactAvatarShapeSubtitle => 'Харилцагчид, дуртай болон дуудлагын дэлгэц дээрх аватаруудад ашигладаг дүрс';
 
   @override
   String get contactAvatarShapeCircle => 'Тойрог';
@@ -430,22 +412,19 @@ class AppLocalizationsMn extends AppLocalizations {
   String get recentsShowContactPhotos => 'Сүүлийн үеийн зургуудыг харуулах';
 
   @override
-  String get recentsShowContactPhotosSubtitle =>
-      'Сүүлийн үеийн дэлгэц дээр харилцах зургуудыг харуулах. Өгөгдмөлөөр унтарсан.';
+  String get recentsShowContactPhotosSubtitle => 'Сүүлийн үеийн дэлгэц дээр харилцах зургуудыг харуулах. Өгөгдмөлөөр унтарсан.';
 
   @override
   String get recentsAvatarShape => 'Саяхны аватар хэлбэр';
 
   @override
-  String get recentsAvatarShapeSubtitle =>
-      'Зөвхөн саяхны дэлгэц дээрх аватаруудад ашигласан дүрс';
+  String get recentsAvatarShapeSubtitle => 'Зөвхөн саяхны дэлгэц дээрх аватаруудад ашигласан дүрс';
 
   @override
   String get contactAvatarSize => 'Харилцагчийн зурагны хэмжээ';
 
   @override
-  String get contactAvatarSizeSubtitle =>
-      'Харилцагч, дуртай болон дэлгэрэнгүй дэх зурагны хэмжээ';
+  String get contactAvatarSizeSubtitle => 'Харилцагч, дуртай болон дэлгэрэнгүй дэх зурагны хэмжээ';
 
   @override
   String get recentsAvatarSize => 'Сүүлийн зурагны хэмжээ';
@@ -457,8 +436,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get openDialpadOnLaunch => 'Эхлэхэд залгах товчлуур нээх';
 
   @override
-  String get openDialpadOnLaunchSubtitle =>
-      'Аппыг нээхэд залгах товчлуурыг харуулах';
+  String get openDialpadOnLaunchSubtitle => 'Аппыг нээхэд залгах товчлуурыг харуулах';
 
   @override
   String get dialpadDeleteButton => 'Устгах товч';
@@ -479,12 +457,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get contactPhotoPreviewRecents => 'Саяхан';
 
   @override
-  String get contactPhotoPreviewBothOn =>
-      'Зургууд нь харилцагчид болон сүүлийн үед харагдаж байна';
+  String get contactPhotoPreviewBothOn => 'Зургууд нь харилцагчид болон сүүлийн үед харагдаж байна';
 
   @override
-  String get contactPhotoPreviewRecentsOff =>
-      'Зөвхөн харилцагчид доторх зураг - Сүүлийн үед эхний үсгийг харуулдаг';
+  String get contactPhotoPreviewRecentsOff => 'Зөвхөн харилцагчид доторх зураг - Сүүлийн үед эхний үсгийг харуулдаг';
 
   @override
   String get contactPhotoPickFromGallery => 'Галерейгаас сонгоно уу';
@@ -520,22 +496,19 @@ class AppLocalizationsMn extends AppLocalizations {
   String get answerSlide => 'Хариулахын тулд гулсуулна уу';
 
   @override
-  String get answerSlideSubtitle =>
-      'Google утас гэх мэт баар дээр зүүн/баруун тийш шударна уу';
+  String get answerSlideSubtitle => 'Google утас гэх мэт баар дээр зүүн/баруун тийш шударна уу';
 
   @override
   String get answerButton => 'Товчлуур';
 
   @override
-  String get answerButtonSubtitle =>
-      'Хариулах эсвэл татгалзах товчийг товшино уу';
+  String get answerButtonSubtitle => 'Хариулах эсвэл татгалзах товчийг товшино уу';
 
   @override
   String get answerHuawei => 'Huawei хэв маяг';
 
   @override
-  String get answerHuaweiSubtitle =>
-      'Хариулахын тулд дугуйг ногоон утас руу чирнэ үү';
+  String get answerHuaweiSubtitle => 'Хариулахын тулд дугуйг ногоон утас руу чирнэ үү';
 
   @override
   String get answerHuaweiTileSubtitle => 'Huawei - ногоон / улаан руу чирнэ үү';
@@ -544,15 +517,13 @@ class AppLocalizationsMn extends AppLocalizations {
   String get answerWithVolumeKey => 'Хариулах товч';
 
   @override
-  String get answerWithVolumeKeySubtitle =>
-      'Дууны товчлуураар ирж буй дуудлагад хариулна';
+  String get answerWithVolumeKeySubtitle => 'Дууны товчлуураар ирж буй дуудлагад хариулна';
 
   @override
   String get endCallWithPowerKey => 'Дуудлага дуусгах товч';
 
   @override
-  String get endCallWithPowerKeySubtitle =>
-      'Асаах товч ирж буй дуудлагаас татгалзах эсвэл одоогийн дуудлагыг дуусгана';
+  String get endCallWithPowerKeySubtitle => 'Асаах товч ирж буй дуудлагаас татгалзах эсвэл одоогийн дуудлагыг дуусгана';
 
   @override
   String get calling => 'Дуудаж байна';
@@ -564,34 +535,28 @@ class AppLocalizationsMn extends AppLocalizations {
   String get callDisplaySubtitleDefault => 'Нэр, дугаарыг харуулах';
 
   @override
-  String get callDisplaySubtitleNameOnlyIncoming =>
-      'Зөвхөн ирж буй зүйл дээр нэр өгнө үү';
+  String get callDisplaySubtitleNameOnlyIncoming => 'Зөвхөн ирж буй зүйл дээр нэр өгнө үү';
 
   @override
-  String get callDisplaySubtitleNameOnlyOutgoing =>
-      'Зөвхөн гарах хэсэгт нэрлэнэ үү';
+  String get callDisplaySubtitleNameOnlyOutgoing => 'Зөвхөн гарах хэсэгт нэрлэнэ үү';
 
   @override
-  String get callDisplaySubtitleNameOnlyInCall =>
-      'Зөвхөн дуудлагын үеэр нэр өгнө үү';
+  String get callDisplaySubtitleNameOnlyInCall => 'Зөвхөн дуудлагын үеэр нэр өгнө үү';
 
   @override
-  String get callDisplaySubtitleSimHiddenIncoming =>
-      'Ирж буй SIM картыг нуусан';
+  String get callDisplaySubtitleSimHiddenIncoming => 'Ирж буй SIM картыг нуусан';
 
   @override
   String get callDisplaySubtitleSimHiddenOutgoing => 'Гарах үед SIM нуугдсан';
 
   @override
-  String get callDisplaySubtitleSimHiddenInCall =>
-      'Дуудлагын үеэр SIM нуугдсан';
+  String get callDisplaySubtitleSimHiddenInCall => 'Дуудлагын үеэр SIM нуугдсан';
 
   @override
   String get incomingUi => 'Ирж буй дуудлага';
 
   @override
-  String get incomingUiSubtitleDefault =>
-      'Түгжээтэй болон түгжээгүй үед бүтэн дэлгэц';
+  String get incomingUiSubtitleDefault => 'Түгжээтэй болон түгжээгүй үед бүтэн дэлгэц';
 
   @override
   String get incomingUiSheetTitle => 'Ирж буй дуудлага';
@@ -603,30 +568,25 @@ class AppLocalizationsMn extends AppLocalizations {
   String get incomingUiWhenUnlocked => 'Үндсэн дэлгэц эсвэл бусад апп дээр';
 
   @override
-  String get incomingUiWhenUnlockedSubtitle =>
-      'Nothing Dialer дотор байх үед ирж буй дуудлага апп доторх картыг ашиглана. Үндсэн дэлгэц эсвэл бусад апп дээр системийн цонхыг ашиглана.';
+  String get incomingUiWhenUnlockedSubtitle => 'Nothing Dialer дотор байх үед ирж буй дуудлага апп доторх картыг ашиглана. Үндсэн дэлгэц эсвэл бусад апп дээр системийн цонхыг ашиглана.';
 
   @override
   String get incomingUiStyleFullscreen => 'Бүтэн дэлгэц';
 
   @override
-  String get incomingUiStyleFullscreenSubtitle =>
-      'Түгжээний дэлгэц эсвэл одоогийн апп дээр хариулах';
+  String get incomingUiStyleFullscreenSubtitle => 'Түгжээний дэлгэц эсвэл одоогийн апп дээр хариулах';
 
   @override
   String get incomingUiStylePopup => 'Жижиг цонх';
 
   @override
-  String get incomingUiStylePopupSubtitle =>
-      'Хариулах ба татгалзах товчтой дээд карт';
+  String get incomingUiStylePopupSubtitle => 'Хариулах ба татгалзах товчтой дээд карт';
 
   @override
-  String get incomingUiFullScreenPermissionTitle =>
-      'Түгжээний дэлгэц бүтэн дэлгэцээр';
+  String get incomingUiFullScreenPermissionTitle => 'Түгжээний дэлгэц бүтэн дэлгэцээр';
 
   @override
-  String get incomingUiFullScreenPermissionBody =>
-      'Android нь Nothing Dialer-ийн бүтэн дэлгэцийн мэдэгдлийг зөвшөөрөх ёстой, эс бөгөөс дуудлага түгжээний дэлгэцийг бүрхэхгүй.';
+  String get incomingUiFullScreenPermissionBody => 'Android нь Nothing Dialer-ийн бүтэн дэлгэцийн мэдэгдлийг зөвшөөрөх ёстой, эс бөгөөс дуудлага түгжээний дэлгэцийг бүрхэхгүй.';
 
   @override
   String get incomingUiFullScreenPermissionAction => 'Тохиргооноос зөвшөөрөх';
@@ -638,8 +598,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get callDisplayHideNumberSection => 'Дугаарыг нуух';
 
   @override
-  String get callDisplayHideNumberSectionSubtitle =>
-      'Зөвхөн хадгалсан харилцагчдад зориулагдсан. Үл мэдэгдэх тоонууд дугаарыг харуулсаар байна.';
+  String get callDisplayHideNumberSectionSubtitle => 'Зөвхөн хадгалсан харилцагчдад зориулагдсан. Үл мэдэгдэх тоонууд дугаарыг харуулсаар байна.';
 
   @override
   String get callDisplayHideSimSection => 'Дуудлагын SIM-г нуух';
@@ -698,8 +657,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get askEveryTime => 'Цаг болгон асуу';
 
   @override
-  String get askEveryTimeSubtitle =>
-      'Дуудлага бүрийн өмнө SIM сонгогчийг харуул';
+  String get askEveryTimeSubtitle => 'Дуудлага бүрийн өмнө SIM сонгогчийг харуул';
 
   @override
   String simSlot(int slot) {
@@ -718,8 +676,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get allFavourites => 'Бүх дуртай';
 
   @override
-  String get allFavouritesSubtitle =>
-      'Харилцагчдаас дахин эрэмбэлэх, устгах, нэмэх';
+  String get allFavouritesSubtitle => 'Харилцагчдаас дахин эрэмбэлэх, устгах, нэмэх';
 
   @override
   String get blockedNumbers => 'Блоклогдсон дугаарууд';
@@ -816,8 +773,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get torchOffOutgoingSubtitle => 'Залгах үед бамбар байхгүй';
 
   @override
-  String get torchOffOngoingSubtitle =>
-      'Идэвхтэй дуудлага хийх үед бамбар байхгүй';
+  String get torchOffOngoingSubtitle => 'Идэвхтэй дуудлага хийх үед бамбар байхгүй';
 
   @override
   String get torchFixedInterval => 'Тогтмол интервал';
@@ -845,33 +801,28 @@ class AppLocalizationsMn extends AppLocalizations {
   String get glyphCallingAnimation => 'Глиф дуудлагын хөдөлгөөнт дүрс';
 
   @override
-  String get glyphOngoingAnimation =>
-      'Глифийн үргэлжилсэн дуудлагын хөдөлгөөнт дүрс';
+  String get glyphOngoingAnimation => 'Глифийн үргэлжилсэн дуудлагын хөдөлгөөнт дүрс';
 
   @override
   String get glyphNone => 'Байхгүй';
 
   @override
-  String get glyphNoneOutgoingSubtitle =>
-      'Гарч буй дуудлагын Glyph гэрлийг идэвхгүй болгох';
+  String get glyphNoneOutgoingSubtitle => 'Гарч буй дуудлагын Glyph гэрлийг идэвхгүй болгох';
 
   @override
-  String get glyphNoneInCallSubtitle =>
-      'Идэвхтэй дуудлага хийх үед Glyph гэрлийг идэвхгүй болгох';
+  String get glyphNoneInCallSubtitle => 'Идэвхтэй дуудлага хийх үед Glyph гэрлийг идэвхгүй болгох';
 
   @override
   String get glyphBreathProgress => 'Амьсгал ба хөгжил';
 
   @override
-  String get glyphBreathProgressSubtitle =>
-      'Шугаман 65 секундээс дээш хугацаанд дүүрч байхад гэрэл амьсгалдаг';
+  String get glyphBreathProgressSubtitle => 'Шугаман 65 секундээс дээш хугацаанд дүүрч байхад гэрэл амьсгалдаг';
 
   @override
   String get glyphAccumulate => 'Хуримтлуулах';
 
   @override
-  String get glyphAccumulateSubtitle =>
-      'C1-C4 гэрэл дээрх хөдөлгөөнт дүрсийг хуримтлуулж байна';
+  String get glyphAccumulateSubtitle => 'C1-C4 гэрэл дээрх хөдөлгөөнт дүрсийг хуримтлуулж байна';
 
   @override
   String get glyphSingle => 'Ганц бие';
@@ -952,8 +903,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get setAsDefaultTitle => 'ТОХИРУУЛАХ\nӨГӨГДМӨЛ';
 
   @override
-  String get setAsDefaultBody =>
-      'Nothing Dialer-г ашиглахын тулд үүнийг утасны үндсэн програмаар тохируулсан байх ёстой. Энэ нь танд дуудлага удирдах, түүхийг үзэх, Glyph хөдөлгөөнт дүрсийг ашиглах боломжийг олгоно.';
+  String get setAsDefaultBody => 'Nothing Dialer-г ашиглахын тулд үүнийг утасны үндсэн програмаар тохируулсан байх ёстой. Энэ нь танд дуудлага удирдах, түүхийг үзэх, Glyph хөдөлгөөнт дүрсийг ашиглах боломжийг олгоно.';
 
   @override
   String get setAsDefaultButton => 'ӨГӨГДМӨЛ БОЛГООНО';
@@ -968,15 +918,13 @@ class AppLocalizationsMn extends AppLocalizations {
   String get addFavourite => 'Дуртай нэмэх';
 
   @override
-  String get favouritesDrawerHint =>
-      'Харилцагч нэмэхийн тулд цэсийг ашиглана уу. Шүүгээний гадна талд товших юм уу хааж шударна уу. Харилцагчийг дэлгэрэнгүй мэдээллээс нь одоор тэмдэглээрэй, эсвэл \"Саяхан\" хэсэгт дуудлага дээр удаан дар.';
+  String get favouritesDrawerHint => 'Харилцагч нэмэхийн тулд цэсийг ашиглана уу. Шүүгээний гадна талд товших юм уу хааж шударна уу. Харилцагчийг дэлгэрэнгүй мэдээллээс нь одоор тэмдэглээрэй, эсвэл \"Саяхан\" хэсэгт дуудлага дээр удаан дар.';
 
   @override
   String get menu => 'Цэс';
 
   @override
-  String get noFavouritesYet =>
-      'Одоогоор дуртай зүйл алга.\nНэгийг нэмэх эсвэл харилцагчийг одоор тэмдэглэхийн тулд цэсийг нээнэ үү.';
+  String get noFavouritesYet => 'Одоогоор дуртай зүйл алга.\nНэгийг нэмэх эсвэл харилцагчийг одоор тэмдэглэхийн тулд цэсийг нээнэ үү.';
 
   @override
   String get contactsPermissionNeeded => 'Харилцагчийн зөвшөөрөл шаардлагатай';
@@ -991,8 +939,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get pickNumber => 'Дугаар сонгоно уу';
 
   @override
-  String get contactHasNoPhone =>
-      'Энэ харилцагчийн утасны дугаар байхгүй байна';
+  String get contactHasNoPhone => 'Энэ харилцагчийн утасны дугаар байхгүй байна';
 
   @override
   String get blockNumber => 'Блок дугаар';
@@ -1014,8 +961,7 @@ class AppLocalizationsMn extends AppLocalizations {
   }
 
   @override
-  String get contactsPermissionMissing =>
-      'Харилцагчийн зөвшөөрөл дутуу байна. Засахын тулд товшино уу.';
+  String get contactsPermissionMissing => 'Харилцагчийн зөвшөөрөл дутуу байна. Засахын тулд товшино уу.';
 
   @override
   String get noBlockedNumbers => 'Блоклосон дугаар байхгүй';
@@ -1030,12 +976,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get permissionNeeded => 'Зөвшөөрөл хэрэгтэй';
 
   @override
-  String get grantPhonePermission =>
-      'Дуудлагын түүхээ харахын тулд утасны зөвшөөрлийг олгоно уу.';
+  String get grantPhonePermission => 'Дуудлагын түүхээ харахын тулд утасны зөвшөөрлийг олгоно уу.';
 
   @override
-  String get grantContactsPermission =>
-      'Харилцагчдад хаягийн дэвтэрээ харах зөвшөөрөл олгоно уу.';
+  String get grantContactsPermission => 'Харилцагчдад хаягийн дэвтэрээ харах зөвшөөрөл олгоно уу.';
 
   @override
   String get openSettings => 'Тохиргоог нээнэ үү';
@@ -1053,8 +997,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get noContactsFound => 'Харилцагч олдсонгүй';
 
   @override
-  String get contactsEmptySubtitle =>
-      'Таны төхөөрөмжийн харилцагчид энд харагдах болно.';
+  String get contactsEmptySubtitle => 'Таны төхөөрөмжийн харилцагчид энд харагдах болно.';
 
   @override
   String get searchContacts => 'Харилцагч хайх...';
@@ -1072,16 +1015,13 @@ class AppLocalizationsMn extends AppLocalizations {
   String get recentsSearchShowContacts => 'Хайлтанд харилцагчдыг харуулах';
 
   @override
-  String get recentsSearchShowContactsSubtitle =>
-      'Саяхныг хайж байхдаа мөн дуудлагын түүхийн үр дүнгийн доор хаягийн дэвтэртээ тохирох хүмүүсийг харуул.';
+  String get recentsSearchShowContactsSubtitle => 'Саяхныг хайж байхдаа мөн дуудлагын түүхийн үр дүнгийн доор хаягийн дэвтэртээ тохирох хүмүүсийг харуул.';
 
   @override
-  String get showMailSyncedContacts =>
-      'Имэйлээр синк хийсэн харилцагчдыг харуулах';
+  String get showMailSyncedContacts => 'Имэйлээр синк хийсэн харилцагчдыг харуулах';
 
   @override
-  String get showMailSyncedContactsInfoBody =>
-      'Утасны дугааргүй имэйлээс нэмсэн хүмүүсийг оруулах.';
+  String get showMailSyncedContactsInfoBody => 'Утасны дугааргүй имэйлээс нэмсэн хүмүүсийг оруулах.';
 
   @override
   String get voiceSearch => 'Дуут хайлт';
@@ -1110,8 +1050,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get recentHistory => 'Сүүлийн үеийн түүх';
 
   @override
-  String get noFavouritesRecentsHint =>
-      'Одоогоор дуртай зүйл алга. Харилцагчийг одоор тэмдэглэж, дуудлага дээр удаан дарж эсвэл Дуртай табыг ашиглана уу.';
+  String get noFavouritesRecentsHint => 'Одоогоор дуртай зүйл алга. Харилцагчийг одоор тэмдэглэж, дуудлага дээр удаан дарж эсвэл Дуртай табыг ашиглана уу.';
 
   @override
   String get copyNumber => 'Дугаарыг хуулах';
@@ -1224,12 +1163,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get filterNonContacts => 'Харилцаа холбоогүй хүмүүс';
 
   @override
-  String get iconUpdated =>
-      'Дүрсийг шинэчилсэн. Таны нүүр дэлгэцийг сэргээхэд хэсэг хугацаа зарцуулагдаж магадгүй.';
+  String get iconUpdated => 'Дүрсийг шинэчилсэн. Таны нүүр дэлгэцийг сэргээхэд хэсэг хугацаа зарцуулагдаж магадгүй.';
 
   @override
-  String get iconSavedRelease =>
-      'Сонголтыг хадгалсан. Үндсэн дэлгэцийн дүрс нь хувилбарын хувилбаруудад шинэчлэгддэг.';
+  String get iconSavedRelease => 'Сонголтыг хадгалсан. Үндсэн дэлгэцийн дүрс нь хувилбарын хувилбаруудад шинэчлэгддэг.';
 
   @override
   String couldNotChangeIcon(String error) {
@@ -1270,8 +1207,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get launcherRetroPhoneLight => 'Retro утас (гэрэл)';
 
   @override
-  String get voiceSearchUnavailable =>
-      'Энэ төхөөрөмж дээр дуут хайлт боломжгүй.';
+  String get voiceSearchUnavailable => 'Энэ төхөөрөмж дээр дуут хайлт боломжгүй.';
 
   @override
   String voiceSearchFailed(String error) {
@@ -1377,8 +1313,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get nothingPhoneOnly => 'Юу ч биш Зөвхөн утас';
 
   @override
-  String get nothingPhoneOnlySubtitle =>
-      'Glyph функцууд нь юу ч биш утас шаарддаг';
+  String get nothingPhoneOnlySubtitle => 'Glyph функцууд нь юу ч биш утас шаарддаг';
 
   @override
   String get custom => 'Захиалгат';
@@ -1420,12 +1355,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get filterMissedSubtitle => 'Алдагдсан, татгалзсан';
 
   @override
-  String get filterContactsSubtitle =>
-      'Хадгалсан харилцагчтай таарсан дуудлага';
+  String get filterContactsSubtitle => 'Хадгалсан харилцагчтай таарсан дуудлага';
 
   @override
-  String get filterNonContactsSubtitle =>
-      'Таны хаягийн дэвтэрт байхгүй тоонууд';
+  String get filterNonContactsSubtitle => 'Таны хаягийн дэвтэрт байхгүй тоонууд';
 
   @override
   String ongoingCallWithDetail(String detail) {
@@ -1442,8 +1375,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get close => 'Хаах';
 
   @override
-  String get frequentlyContactedInfoBody =>
-      'Таны сонгосон хугацаанд хэдэн ирсэн, гарсан, аваагүй, татгалзсан дуудлагад үндэслэн таны хамгийн их дуудагдсан утасны дугааруудыг \"Сүүлийн үеийн\" табын дээд хэсэгт харуулна.\n\nБичлэгийн тоо: үүнийг унтраахын тулд 0 болгож тохируулна уу. Олон шилдэг харилцагчийг харуулахын тулд 1-20-г ашиглана уу.\n\nЗөвхөн дор хаяж нэг харилцагчийг харуулсан тохиолдолд хугацаа хамаарна.';
+  String get frequentlyContactedInfoBody => 'Таны сонгосон хугацаанд хэдэн ирсэн, гарсан, аваагүй, татгалзсан дуудлагад үндэслэн таны хамгийн их дуудагдсан утасны дугааруудыг \"Сүүлийн үеийн\" табын дээд хэсэгт харуулна.\n\nБичлэгийн тоо: үүнийг унтраахын тулд 0 болгож тохируулна уу. Олон шилдэг харилцагчийг харуулахын тулд 1-20-г ашиглана уу.\n\nЗөвхөн дор хаяж нэг харилцагчийг харуулсан тохиолдолд хугацаа хамаарна.';
 
   @override
   String breathSettingsSpeedSummary(int count, int ms) {
@@ -1454,8 +1386,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deleteContactQuestion => 'Харилцагчийг устгах уу?';
 
   @override
-  String get deleteContactBody =>
-      'Энэ харилцагч таны төхөөрөмжөөс бүрмөсөн устах болно.';
+  String get deleteContactBody => 'Энэ харилцагч таны төхөөрөмжөөс бүрмөсөн устах болно.';
 
   @override
   String get blockContactQuestion => 'Харилцагчийг блоклох уу?';
@@ -1464,12 +1395,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get unblockContactQuestion => 'Харилцагчийн блокыг арилгах уу?';
 
   @override
-  String get blockContactBody =>
-      'Та цаашид энэ харилцагчаас дуудлага эсвэл мессеж хүлээн авахгүй.';
+  String get blockContactBody => 'Та цаашид энэ харилцагчаас дуудлага эсвэл мессеж хүлээн авахгүй.';
 
   @override
-  String get unblockContactBody =>
-      'Та энэ харилцагчаас дуудлага, мессеж хүлээн авч эхэлнэ.';
+  String get unblockContactBody => 'Та энэ харилцагчаас дуудлага, мессеж хүлээн авч эхэлнэ.';
 
   @override
   String get contactBlocked => 'Харилцагчийг блоклосон';
@@ -1487,16 +1416,13 @@ class AppLocalizationsMn extends AppLocalizations {
   String get simSameAsSystemSubtitle => 'Тохиргооны үндсэн SIM-г дагадаг';
 
   @override
-  String get simAskEveryTimeForContact =>
-      'Энэ харилцагчийн SIM сонгогчийг үргэлж харуул';
+  String get simAskEveryTimeForContact => 'Энэ харилцагчийн SIM сонгогчийг үргэлж харуул';
 
   @override
-  String get ringtoneSetForContact =>
-      'Энэ харилцагчийн хонхны аяыг дэлхий даяар тохируулсан';
+  String get ringtoneSetForContact => 'Энэ харилцагчийн хонхны аяыг дэлхий даяар тохируулсан';
 
   @override
-  String get ringtoneClearedForContact =>
-      'Холбоо барих хонхны аяыг өгөгдмөл болгож дахин тохируулна уу';
+  String get ringtoneClearedForContact => 'Холбоо барих хонхны аяыг өгөгдмөл болгож дахин тохируулна уу';
 
   @override
   String get ringtoneSilent => 'Чимээгүй';
@@ -1534,8 +1460,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get dontAskAgainSim => 'Дахиж битгий асуу';
 
   @override
-  String get simDontAskAgainSubtitle =>
-      'Энэ SIM-г өгөгдмөл болгон ашиглах (Тохиргоо хэсэгт өөрчлөх)';
+  String get simDontAskAgainSubtitle => 'Энэ SIM-г өгөгдмөл болгон ашиглах (Тохиргоо хэсэгт өөрчлөх)';
 
   @override
   String get addContact => 'Харилцагч нэмэх';
@@ -1556,22 +1481,19 @@ class AppLocalizationsMn extends AppLocalizations {
   String get numberOfRecordsTitle => 'Бичлэгийн тоо';
 
   @override
-  String get recordsPickerSubtitle =>
-      'Хэдэн байнга холбогддог бичлэгүүдийг харуулах вэ (0 = унтраасан)';
+  String get recordsPickerSubtitle => 'Хэдэн байнга холбогддог бичлэгүүдийг харуулах вэ (0 = унтраасан)';
 
   @override
   String get torchInfoTitle => 'Бамбар анивчих';
 
   @override
-  String get torchInfoBody =>
-      'Ирж буй, гарч буй эсвэл үргэлжилсэн дуудлагын үеэр камерын анивчдаг. Glyph гэрлээс хамааралгүй.';
+  String get torchInfoBody => 'Ирж буй, гарч буй эсвэл үргэлжилсэн дуудлагын үеэр камерын анивчдаг. Glyph гэрлээс хамааралгүй.';
 
   @override
   String get glyphMapTitle => 'Глифийн зохион байгуулалт';
 
   @override
-  String get glyphMapBody =>
-      'Юу ч биш Утас 1 Glyph LED бүс. Гарч буй болон дуудлагын хөдөлгөөнт дүрс нь эдгээр сувгуудыг ашигладаг.';
+  String get glyphMapBody => 'Юу ч биш Утас 1 Glyph LED бүс. Гарч буй болон дуудлагын хөдөлгөөнт дүрс нь эдгээр сувгуудыг ашигладаг.';
 
   @override
   String get answerMethodTitle => 'Хариулах арга';
@@ -1658,8 +1580,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get aboutFeedbackSection => 'Тухай & санал хүсэлт';
 
   @override
-  String get aboutDescription =>
-      'Nothing Dialer нь нээлттэй эх сурвалж биш юм. Хэрэв та хөгжүүлэгч бол кодыг судалж, хувь нэмрээ оруулах боломжтой.';
+  String get aboutDescription => 'Nothing Dialer нь нээлттэй эх сурвалж биш юм. Хэрэв та хөгжүүлэгч бол кодыг судалж, хувь нэмрээ оруулах боломжтой.';
 
   @override
   String get aboutViewSource => 'GitHub дээр үзэх';
@@ -1671,12 +1592,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get aboutCreditsTitle => 'Creator & contributors';
 
   @override
-  String get aboutCreditsSubtitle =>
-      'Created by rkvishwa · Contributions by Bala';
+  String get aboutCreditsSubtitle => 'Created by rkvishwa · Contributions by Bala';
 
   @override
-  String get aboutContributorRepo =>
-      'Fork: github.com/Karthi1311/Nothing-Dialer-1';
+  String get aboutContributorRepo => 'Fork: github.com/Karthi1311/Nothing-Dialer-1';
 
   @override
   String get aboutCouldNotOpenLink => 'Холбоосыг нээж чадсангүй';
@@ -1685,8 +1604,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get reviewSection => 'Шүүмж';
 
   @override
-  String get reviewDescription =>
-      'Юу ч залгахгүй байна уу? Google Play дээрх таны үнэлгээ бусдад апп олоход тусална.';
+  String get reviewDescription => 'Юу ч залгахгүй байна уу? Google Play дээрх таны үнэлгээ бусдад апп олоход тусална.';
 
   @override
   String get reviewRateOnPlay => 'Google Play дээр үнэлгээ өгнө үү';
@@ -1731,8 +1649,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get animationDelayRange => 'Хөдөлгөөний саатал (1-10 секунд)';
 
   @override
-  String get animationDelayRangeSingle =>
-      'Хөдөлгөөнт дүрсний саатал (0.1 - 10 секунд)';
+  String get animationDelayRangeSingle => 'Хөдөлгөөнт дүрсний саатал (0.1 - 10 секунд)';
 
   @override
   String get inCallMute => 'Дууг хаах';
@@ -1796,8 +1713,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get inCallChooseSim => 'Энэ дуудлагад зориулж SIM сонгоно уу';
 
   @override
-  String get inCallDragAnswerDecline =>
-      'Хариулахын тулд баруун тийш чирнэ үү · Татгалзахын тулд зүүн тийш чирнэ үү';
+  String get inCallDragAnswerDecline => 'Хариулахын тулд баруун тийш чирнэ үү · Татгалзахын тулд зүүн тийш чирнэ үү';
 
   @override
   String inCallMobileNumber(String number) {
@@ -1833,8 +1749,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get inCallCancelRecordOnAnswer => 'Cancel record on answer';
 
   @override
-  String get inCallRecordingScheduled =>
-      'Recording will start after call is picked up';
+  String get inCallRecordingScheduled => 'Recording will start after call is picked up';
 
   @override
   String get inCallRecordingCancelled => 'Scheduled recording cancelled';
@@ -1843,8 +1758,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get inCallRecordingFailed => 'Unable to start call recording';
 
   @override
-  String get inCallRecordingMicRequired =>
-      'Microphone permission is required to record calls';
+  String get inCallRecordingMicRequired => 'Microphone permission is required to record calls';
 
   @override
   String get inCallHold => 'Hold';
@@ -1924,19 +1838,16 @@ class AppLocalizationsMn extends AppLocalizations {
   String get inCallVideoUpgradeTitle => 'Switch to video call?';
 
   @override
-  String get inCallVideoUpgradeMessage =>
-      'The other person wants to turn on video for this call.';
+  String get inCallVideoUpgradeMessage => 'The other person wants to turn on video for this call.';
 
   @override
   String get inCallAccept => 'Accept';
 
   @override
-  String get inCallCameraPermissionRequired =>
-      'Camera permission is required for video calls';
+  String get inCallCameraPermissionRequired => 'Camera permission is required for video calls';
 
   @override
-  String get inCallVideoUnavailable =>
-      'Carrier video calling is not supported on this SIM or call';
+  String get inCallVideoUnavailable => 'Carrier video calling is not supported on this SIM or call';
 
   @override
   String get inCallVideoDeclined => 'Video request could not be completed';
@@ -1959,30 +1870,25 @@ class AppLocalizationsMn extends AppLocalizations {
   String get callPermissionDenied => 'Дуудлагын зөвшөөрлийг үгүйсгэв';
 
   @override
-  String get alreadyDefaultDialer =>
-      'Өгөгдмөл залгагчаар аль хэдийн тохируулсан';
+  String get alreadyDefaultDialer => 'Өгөгдмөл залгагчаар аль хэдийн тохируулсан';
 
   @override
   String get resetCustomization => 'Тохируулгыг дахин тохируулах';
 
   @override
-  String get resetCustomizationSubtitle =>
-      'Сонгосон тохиргоог өгөгдмөл болгож сэргээнэ үү';
+  String get resetCustomizationSubtitle => 'Сонгосон тохиргоог өгөгдмөл болгож сэргээнэ үү';
 
   @override
   String get resetCustomizationInfoTitle => 'Юу дахин тохируулагдана';
 
   @override
-  String get resetCustomizationInfoBody =>
-      'Эдгээр нь өгөгдмөл байдалдаа буцаж ирдэг:\n\n• Хэл (төхөөрөмжийн өгөгдмөл)\n• Загвар, дэвсгэр, өргөлт болон дуудлагын арын өнгө\n• Фонт болон програмын дүрс\n• SIM тэмдгийн өнгө, загвар\n• Хариулах арга\n• Дуудлагын үеэр бамбар анивчдаг\n• Глифийн дуудлага болон дуудлагын доторх хөдөлгөөнт дүрсүүд\nдавтамжтай холбогддоггүй. өөрчлөгдсөн: өгөгдмөл SIM, хаагдсан дугаарууд, саяхны хайлт, дуртай зүйлс.';
+  String get resetCustomizationInfoBody => 'Эдгээр нь өгөгдмөл байдалдаа буцаж ирдэг:\n\n• Хэл (төхөөрөмжийн өгөгдмөл)\n• Загвар, дэвсгэр, өргөлт болон дуудлагын арын өнгө\n• Фонт болон програмын дүрс\n• SIM тэмдгийн өнгө, загвар\n• Хариулах арга\n• Дуудлагын үеэр бамбар анивчдаг\n• Глифийн дуудлага болон дуудлагын доторх хөдөлгөөнт дүрсүүд\nдавтамжтай холбогддоггүй. өөрчлөгдсөн: өгөгдмөл SIM, хаагдсан дугаарууд, саяхны хайлт, дуртай зүйлс.';
 
   @override
-  String get resetCustomizationConfirmTitle =>
-      'Тохируулгыг дахин тохируулах уу?';
+  String get resetCustomizationConfirmTitle => 'Тохируулгыг дахин тохируулах уу?';
 
   @override
-  String get resetCustomizationConfirmBody =>
-      'Сонгосон тохиргоонууд өгөгдмөл рүү буцна. Өгөгдмөл SIM, блоклогдсон дугаарууд, сүүлийн үеийн болон дуртай зүйлс нь байгаагаараа үлдэнэ.';
+  String get resetCustomizationConfirmBody => 'Сонгосон тохиргоонууд өгөгдмөл рүү буцна. Өгөгдмөл SIM, блоклогдсон дугаарууд, сүүлийн үеийн болон дуртай зүйлс нь байгаагаараа үлдэнэ.';
 
   @override
   String get resetCustomizationDone => 'Тохиргоог өгөгдмөл рүү буцаана';
@@ -1991,8 +1897,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get defaultDialerTitle => 'ҮНДСЭН БОЛГОЖ\nТОХИРУУЛАХ';
 
   @override
-  String get defaultDialerBody =>
-      'Nothing Dialer ашиглахын тулд үүнийг үндсэн утасны апп болгон тохируулах шаардлагатай. Ингэснээр дуудлага удирдах, түүх харах, Glyph хөдөлгөөн ашиглах боломжтой болно.';
+  String get defaultDialerBody => 'Nothing Dialer ашиглахын тулд үүнийг үндсэн утасны апп болгон тохируулах шаардлагатай. Ингэснээр дуудлага удирдах, түүх харах, Glyph хөдөлгөөн ашиглах боломжтой болно.';
 
   @override
   String get defaultDialerButton => 'ҮНДСЭН БОЛГОЖ ТОХИРУУЛАХ';
@@ -2001,12 +1906,10 @@ class AppLocalizationsMn extends AppLocalizations {
   String get appIconPickerTitle => 'Аппын дүрс';
 
   @override
-  String get iconUpdatedApplied =>
-      'Дүрс шинэчлэгдлээ. Үндсэн дэлгэц шинэчлэгдэхэд хэсэг хугацаа шаардагдаж магадгүй.';
+  String get iconUpdatedApplied => 'Дүрс шинэчлэгдлээ. Үндсэн дэлгэц шинэчлэгдэхэд хэсэг хугацаа шаардагдаж магадгүй.';
 
   @override
-  String get iconUpdatedSaved =>
-      'Сонголт хадгалагдлаа. Үндсэн дэлгэцийн дүрс эцсийн хувилбарт шинэчлэгдэнэ.';
+  String get iconUpdatedSaved => 'Сонголт хадгалагдлаа. Үндсэн дэлгэцийн дүрс эцсийн хувилбарт шинэчлэгдэнэ.';
 
   @override
   String get contactAvatarStyleNormal => 'Энгийн';
@@ -2059,8 +1962,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get missedCallBack => 'Буцааж залгах';
 
   @override
-  String get nativeGrantPhonePermissionCallback =>
-      'Буцааж залгахын тулд утасны зөвшөөрөл олгоно уу';
+  String get nativeGrantPhonePermissionCallback => 'Буцааж залгахын тулд утасны зөвшөөрөл олгоно уу';
 
   @override
   String get nativeCannotPlaceCall => 'Дуудлага хийх боломжгүй';
@@ -2084,26 +1986,22 @@ class AppLocalizationsMn extends AppLocalizations {
   String get quickReplyWriteOwn => 'Өөрөө бичих...';
 
   @override
-  String get nativeNoSpeechRecognizer =>
-      'Энэ төхөөрөмжид яриа танигч суулгаагүй байна. Google апп суулгах эсвэл Device Speech Services-г идэвхжүүлнэ үү.';
+  String get nativeNoSpeechRecognizer => 'Энэ төхөөрөмжид яриа танигч суулгаагүй байна. Google апп суулгах эсвэл Device Speech Services-г идэвхжүүлнэ үү.';
 
   @override
   String get callRecording => 'Call recording';
 
   @override
-  String get callRecordingSubtitle =>
-      'Auto-record rules, wireless ADB / Shizuku audio setup';
+  String get callRecordingSubtitle => 'Auto-record rules, wireless ADB / Shizuku audio setup';
 
   @override
   String get callRecordingTitle => 'Call Recording';
 
   @override
-  String get callRecordingSaveInfo =>
-      'View and play saved recordings from Call recordings or inside Call history.';
+  String get callRecordingSaveInfo => 'View and play saved recordings from Call recordings or inside Call history.';
 
   @override
-  String get callRecordingPermissionHint =>
-      'Enable built-in Wireless ADB, Shizuku, or Microphone permission for call recording.';
+  String get callRecordingPermissionHint => 'Enable built-in Wireless ADB, Shizuku, or Microphone permission for call recording.';
 
   @override
   String get callRecordingRefreshTooltip => 'Refresh';
@@ -2124,23 +2022,19 @@ class AppLocalizationsMn extends AppLocalizations {
   String get shizukuActionOpen => 'Open';
 
   @override
-  String get shizukuStatusRequired =>
-      'Shizuku optional (or use built-in ADB above)';
+  String get shizukuStatusRequired => 'Shizuku optional (or use built-in ADB above)';
 
   @override
   String get shizukuActionGet => 'Get';
 
   @override
-  String get adbEngineStatusActive =>
-      'Built-in ADB active (Wireless debugging can stay off)';
+  String get adbEngineStatusActive => 'Built-in ADB active (Wireless debugging can stay off)';
 
   @override
-  String get adbEngineStatusPaired =>
-      'Built-in ADB paired — turn on Wireless debugging & tap Start';
+  String get adbEngineStatusPaired => 'Built-in ADB paired — turn on Wireless debugging & tap Start';
 
   @override
-  String get adbEngineStatusSetup =>
-      'Built-in ADB engine (no Shizuku app needed)';
+  String get adbEngineStatusSetup => 'Built-in ADB engine (no Shizuku app needed)';
 
   @override
   String get adbEngineActionStart => 'Start';
@@ -2158,8 +2052,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get adbEngineActionOpenSettings => 'Developer settings';
 
   @override
-  String get adbEngineActionPairNotification =>
-      'Open settings & pair in notification';
+  String get adbEngineActionPairNotification => 'Open settings & pair in notification';
 
   @override
   String get adbEngineActionManualEntry => 'Enter port & code manually';
@@ -2168,8 +2061,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get adbSetupSheetTitle => 'Wireless Debugging Setup';
 
   @override
-  String get adbSetupSteps =>
-      '1. Tap \"Open settings & pair in notification\" below to open Wireless debugging with a pairing notification at the top.\n2. Turn ON Wireless debugging, tap \"Pair device with pairing code\", then enter the 6-digit code inside the notification.\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot (keep Developer options ON so it isn\'t stopped).';
+  String get adbSetupSteps => '1. Tap \"Open settings & pair in notification\" below to open Wireless debugging with a pairing notification at the top.\n2. Turn ON Wireless debugging, tap \"Pair device with pairing code\", then enter the 6-digit code inside the notification.\n3. Once active, you can turn Wireless debugging OFF — call audio capture keeps running until reboot (keep Developer options ON so it isn\'t stopped).';
 
   @override
   String get adbPairingPortLabel => 'Pairing port';
@@ -2186,12 +2078,10 @@ class AppLocalizationsMn extends AppLocalizations {
   }
 
   @override
-  String get adbStartedTurnOffHint =>
-      'Audio capture active (uid=2000). You can turn off Wireless debugging now; it works until reboot.';
+  String get adbStartedTurnOffHint => 'Audio capture active (uid=2000). You can turn off Wireless debugging now; it works until reboot.';
 
   @override
-  String get adbInvalidPortOrCodeError =>
-      'Enter a valid pairing port and 6-digit pairing code.';
+  String get adbInvalidPortOrCodeError => 'Enter a valid pairing port and 6-digit pairing code.';
 
   @override
   String get adbGenericFailure => 'Could not connect to Wireless debugging.';
@@ -2209,48 +2099,117 @@ class AppLocalizationsMn extends AppLocalizations {
   String get adbCopiedDebugInfo => 'ADB diagnostics copied';
 
   @override
-  String get adbStatusWifiOff =>
-      'Wi-Fi is disconnected — connect to Wi-Fi for Wireless debugging.';
+  String get adbStatusWifiOff => 'Wi-Fi is disconnected — connect to Wi-Fi for Wireless debugging.';
 
   @override
-  String get adbStatusWirelessOff =>
-      'Wireless debugging is OFF — turn it on in Developer options.';
+  String get adbStatusWirelessOff => 'Wireless debugging is OFF — turn it on in Developer options.';
 
   @override
-  String get adbStatusPairedConnecting =>
-      'Paired — starting call audio service…';
+  String get adbStatusPairedConnecting => 'Paired — starting call audio service…';
 
   @override
-  String get adbStatusMdnsSlow =>
-      'Local discovery is taking longer than usual — check VPN/hotspot or enter port manually.';
+  String get adbStatusMdnsSlow => 'Local discovery is taking longer than usual — check VPN/hotspot or enter port manually.';
+
+  @override
+  String get glassUiTitle => 'Frosted glass overlays';
+
+  @override
+  String get glassUiSubtitleOn => 'Glass blur on bottom bar, call controls, and sheets';
+
+  @override
+  String get glassUiSubtitleOff => 'Flat solid surfaces (lowest battery use)';
+
+  @override
+  String historyDefaultSimLabel(String label) {
+    return 'Default SIM: $label';
+  }
+
+  @override
+  String get historyDefaultSimGlobal => 'Global';
+
+  @override
+  String get historyDefaultSimAsk => 'Always ask';
+
+  @override
+  String get historyDefaultSimPickerTitle => 'Default SIM for this contact';
+
+  @override
+  String get historyActionCall => 'Call';
+
+  @override
+  String get historyActionRemind => 'Remind me';
+
+  @override
+  String get historyActionMessage => 'Message';
+
+  @override
+  String get historyRemindTitle => 'Remind to call back';
+
+  @override
+  String get historyRemind30Min => '30 min';
+
+  @override
+  String get historyRemind1Hr => '1 hr';
+
+  @override
+  String get historyRemindTonight => 'Tonight';
+
+  @override
+  String get historyRemindCustom => 'Custom';
+
+  @override
+  String historyRemindScheduled(String time) {
+    return 'Reminder set for $time';
+  }
+
+  @override
+  String historyReminderUpcoming(String time) {
+    return 'Reminder: $time';
+  }
+
+  @override
+  String historyNoteChip(String text) {
+    return 'Note: $text';
+  }
+
+  @override
+  String get historyAddNote => 'Add note';
+
+  @override
+  String get historyEditNote => 'Edit note';
+
+  @override
+  String get historyNoteHint => 'Write a short note for this call';
+
+  @override
+  String get historyNoteSaved => 'Note saved';
+
+  @override
+  String get historyNoteDeleted => 'Note removed';
 
   @override
   String get callRecordingModeOff => 'Off';
 
   @override
-  String get callRecordingModeOffSubtitle =>
-      'Manual recording only via the More menu during calls';
+  String get callRecordingModeOffSubtitle => 'Manual recording only via the More menu during calls';
 
   @override
   String get callRecordingModeAll => 'Record All Calls';
 
   @override
-  String get callRecordingModeAllSubtitle =>
-      'Automatically records every connected call silently';
+  String get callRecordingModeAllSubtitle => 'Automatically records every connected call silently';
 
   @override
   String get callRecordingModeUnsaved => 'Record Unsaved Numbers';
 
   @override
-  String get callRecordingModeUnsavedSubtitle =>
-      'Automatically records calls from numbers not in your contacts';
+  String get callRecordingModeUnsavedSubtitle => 'Automatically records calls from numbers not in your contacts';
 
   @override
   String get callRecordingModeSelected => 'Record Selected Numbers';
 
   @override
-  String get callRecordingModeSelectedSubtitle =>
-      'Automatically records calls from saved contacts or numbers you select';
+  String get callRecordingModeSelectedSubtitle => 'Automatically records calls from saved contacts or numbers you select';
 
   @override
   String callRecordingSelectedNumbersCount(int count) {
@@ -2261,8 +2220,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get callRecordingSelectContacts => 'Select contacts';
 
   @override
-  String get callRecordingNoNumbersSelected =>
-      'No numbers selected yet. Tap \"Select contacts\" above.';
+  String get callRecordingNoNumbersSelected => 'No numbers selected yet. Tap \"Select contacts\" above.';
 
   @override
   String get callRecordingSelectContactsTitle => 'Select Contacts';
@@ -2293,15 +2251,13 @@ class AppLocalizationsMn extends AppLocalizations {
   String get earpiece => 'Earpiece';
 
   @override
-  String get callRecordingContactsPermissionRequired =>
-      'Contacts permission is required to pick saved contacts.';
+  String get callRecordingContactsPermissionRequired => 'Contacts permission is required to pick saved contacts.';
 
   @override
   String get routeToVoicemail => 'Route to voicemail';
 
   @override
-  String get routeToVoicemailOn =>
-      'On — calls from this contact go straight to voicemail/busy';
+  String get routeToVoicemailOn => 'On — calls from this contact go straight to voicemail/busy';
 
   @override
   String get voicemailStatusOff => 'Off';
@@ -2310,8 +2266,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get savedRecordingsTitle => 'Saved recordings';
 
   @override
-  String get savedRecordingsSubtitle =>
-      'Listen to, search, share, and delete call recordings';
+  String get savedRecordingsSubtitle => 'Listen to, search, share, and delete call recordings';
 
   @override
   String get viewSavedRecordings => 'View saved recordings';
@@ -2329,8 +2284,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get recordingsAudioPermissionTitle => 'Allow audio access';
 
   @override
-  String get recordingsAudioPermissionSubtitle =>
-      'Allow audio permission to load previous recordings saved in Recordings/Nothing Dialer.';
+  String get recordingsAudioPermissionSubtitle => 'Allow audio permission to load previous recordings saved in Recordings/Nothing Dialer.';
 
   @override
   String get recordingsAllowAccess => 'Allow';
@@ -2345,8 +2299,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get recordingsDeleteConfirmTitle => 'Delete recording?';
 
   @override
-  String get recordingsDeleteConfirmBody =>
-      'This call recording will be permanently removed.';
+  String get recordingsDeleteConfirmBody => 'This call recording will be permanently removed.';
 
   @override
   String get recordingsDeleteFailed => 'Could not delete this recording';
@@ -2398,8 +2351,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get deletedLogRecordingsTitle => 'Deleted log audio records';
 
   @override
-  String get deletedLogRecordingsSubtitle =>
-      'Audio kept from deleted call history — listen or clear';
+  String get deletedLogRecordingsSubtitle => 'Audio kept from deleted call history — listen or clear';
 
   @override
   String get recordingsFilterAll => 'All';
@@ -2414,18 +2366,15 @@ class AppLocalizationsMn extends AppLocalizations {
   String get recordingsClearDeletedAction => 'Clear all';
 
   @override
-  String get recordingsClearDeletedConfirmTitle =>
-      'Clear deleted log audio records?';
+  String get recordingsClearDeletedConfirmTitle => 'Clear deleted log audio records?';
 
   @override
   String recordingsClearDeletedConfirmBody(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'This permanently removes $count recordings saved from deleted call history.',
-      one:
-          'This permanently removes 1 recording saved from deleted call history.',
+      other: 'This permanently removes $count recordings saved from deleted call history.',
+      one: 'This permanently removes 1 recording saved from deleted call history.',
     );
     return '$_temp0';
   }
@@ -2434,8 +2383,7 @@ class AppLocalizationsMn extends AppLocalizations {
   String get recordingsDeletedLogHint => 'From deleted call log';
 
   @override
-  String get recordingsDeletedLogsEmpty =>
-      'No audio records from deleted call logs';
+  String get recordingsDeletedLogsEmpty => 'No audio records from deleted call logs';
 
   @override
   String get historySelectCalls => 'Select calls';
@@ -2463,8 +2411,7 @@ class AppLocalizationsMn extends AppLocalizations {
   }
 
   @override
-  String get historyDeleteSelectedConfirmBody =>
-      'Call audio recordings for deleted logs will remain saved under Settings → Deleted log audio records.';
+  String get historyDeleteSelectedConfirmBody => 'Call audio recordings for deleted logs will remain saved under Settings → Deleted log audio records.';
 
   @override
   String historyDeletedResult(int count) {

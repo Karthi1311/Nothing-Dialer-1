@@ -122,4 +122,14 @@
     <string name="adb_notif_paired_retry_desc">Paired! Turn on Wireless debugging and open the app to tap Start</string>
     <string name="adb_notif_pair_success_title">Call recording active (uid=2000)</string>
     <string name="adb_notif_pair_success_body">You can turn off Wireless debugging now; call audio capture stays active until reboot.</string>
+    <string name="reminder_notif_channel_name">Callback reminders</string>
+    <string name="reminder_notif_channel_desc">Scheduled reminders to call someone back</string>
+    <string name="reminder_notif_title">Call back %1$s</string>
+    <string name="reminder_notif_call_back">Call back</string>
+    <string name="reminder_notif_message">Message</string>
+    <string name="in_call_note_placeholder">Add quick note…</string>
+    <string name="in_call_note_dialog_title">Call note</string>
+    <string name="in_call_note_hint">Write a quick note for this call</string>
+    <string name="in_call_note_save">Save</string>
+    <string name="in_call_note_saved">Note saved</string>
 </resources>

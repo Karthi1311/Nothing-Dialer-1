@@ -21,6 +21,7 @@ import 'services/contact_photo_style.dart';
 import 'services/dialer_launch_prefs.dart';
 import 'services/contact_sync_listener.dart';
 import 'services/favourites_manager.dart';
+import 'services/glass_ui_prefs.dart';
 import 'services/noto_font_pack.dart';
 import 'services/sim_icon_colors.dart';
 import 'services/theme_colors.dart';
@@ -217,6 +218,7 @@ int _loadFrequentContactsMax(SharedPreferences prefs) {
 /// Loads SharedPreferences-backed settings before first frame (fast path).
 Future<void> loadAppSettingsFromPrefs() async {
   final prefs = await SharedPreferences.getInstance();
+  await GlassUiPrefs.loadFromPrefs(prefs);
   themeModeNotifier.value = prefs.getString('theme_mode') ?? 'system';
   lightBgColorNotifier.value = Color(
     prefs.getInt('light_bg_color') ?? colorToArgb32(kDefaultLightBg),

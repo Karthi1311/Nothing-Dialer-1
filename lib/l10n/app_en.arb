@@ -918,6 +918,49 @@
   "adbStatusWirelessOff": "Wireless debugging is OFF — turn it on in Developer options.",
   "adbStatusPairedConnecting": "Paired — starting call audio service…",
   "adbStatusMdnsSlow": "Local discovery is taking longer than usual — check VPN/hotspot or enter port manually.",
+  "glassUiTitle": "Frosted glass overlays",
+  "glassUiSubtitleOn": "Glass blur on bottom bar, call controls, and sheets",
+  "glassUiSubtitleOff": "Flat solid surfaces (lowest battery use)",
+  "historyDefaultSimLabel": "Default SIM: {label}",
+  "@historyDefaultSimLabel": {
+    "placeholders": {
+      "label": {"type": "String"}
+    }
+  },
+  "historyDefaultSimGlobal": "Global",
+  "historyDefaultSimAsk": "Always ask",
+  "historyDefaultSimPickerTitle": "Default SIM for this contact",
+  "historyActionCall": "Call",
+  "historyActionRemind": "Remind me",
+  "historyActionMessage": "Message",
+  "historyRemindTitle": "Remind to call back",
+  "historyRemind30Min": "30 min",
+  "historyRemind1Hr": "1 hr",
+  "historyRemindTonight": "Tonight",
+  "historyRemindCustom": "Custom",
+  "historyRemindScheduled": "Reminder set for {time}",
+  "@historyRemindScheduled": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "historyReminderUpcoming": "Reminder: {time}",
+  "@historyReminderUpcoming": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "historyNoteChip": "Note: {text}",
+  "@historyNoteChip": {
+    "placeholders": {
+      "text": {"type": "String"}
+    }
+  },
+  "historyAddNote": "Add note",
+  "historyEditNote": "Edit note",
+  "historyNoteHint": "Write a short note for this call",
+  "historyNoteSaved": "Note saved",
+  "historyNoteDeleted": "Note removed",
   "callRecordingModeOff": "Off",
   "callRecordingModeOffSubtitle": "Manual recording only via the More menu during calls",
   "callRecordingModeAll": "Record All Calls",

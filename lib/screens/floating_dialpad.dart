@@ -395,8 +395,8 @@ class _FloatingDialpadState extends State<_FloatingDialpad> {
     if (video && (isUssdOrMmiCode(number) || widget.onVideoCall == null))
       return;
 
-    // Show SIM picker first
-    final simIndex = await showSimPicker(context);
+    // Show SIM picker first (honoring per-number saved SIM preference).
+    final simIndex = await showSimPicker(context, number: number);
     if (simIndex == null) return; // cancelled
     if (!mounted) return;
 
