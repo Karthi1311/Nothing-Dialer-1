@@ -176,10 +176,24 @@ object AdbPairingNotifier {
         post(app, builder.build())
     }
 
+    fun showPairedConnecting(context: Context) {
+        val app = context.applicationContext
+        if (!hasNotificationPermission(app)) return
+        ensureChannel(app)
+        val builder = newBuilder(app)
+            .setSmallIcon(R.drawable.ic_phone_in_talk)
+            .setContentTitle(app.getString(R.string.adb_notif_pairing_connecting_title))
+            .setContentText(app.getString(R.string.adb_notif_pairing_connecting_desc))
+            .setProgress(0, 0, true)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+        post(app, builder.build())
+    }
+
     fun showSuccess(context: Context) {
         val app = context.applicationContext
         isSessionActive = false
-        AdbRecorderBridge.stopMdnsDiscovery()
+        AdbRecorderBridge.stopMdnsDiscovery(force = true)
         if (!hasNotificationPermission(app)) return
         ensureChannel(app)
 
@@ -208,7 +222,7 @@ object AdbPairingNotifier {
 
     fun cancel(context: Context) {
         isSessionActive = false
-        AdbRecorderBridge.stopMdnsDiscovery()
+        AdbRecorderBridge.stopMdnsDiscovery(force = true)
         val nm = context.applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.cancel(NOTIF_ID)
     }

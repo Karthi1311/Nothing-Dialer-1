@@ -4230,6 +4230,42 @@ abstract class AppLocalizations {
   /// **'Quick start (already paired)'**
   String get adbConnectSectionTitle;
 
+  /// No description provided for @adbCopyDebugInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy debug info'**
+  String get adbCopyDebugInfo;
+
+  /// No description provided for @adbCopiedDebugInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'ADB diagnostics copied'**
+  String get adbCopiedDebugInfo;
+
+  /// No description provided for @adbStatusWifiOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi is disconnected — connect to Wi-Fi for Wireless debugging.'**
+  String get adbStatusWifiOff;
+
+  /// No description provided for @adbStatusWirelessOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Wireless debugging is OFF — turn it on in Developer options.'**
+  String get adbStatusWirelessOff;
+
+  /// No description provided for @adbStatusPairedConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired — starting call audio service…'**
+  String get adbStatusPairedConnecting;
+
+  /// No description provided for @adbStatusMdnsSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Local discovery is taking longer than usual — check VPN/hotspot or enter port manually.'**
+  String get adbStatusMdnsSlow;
+
   /// No description provided for @callRecordingModeOff.
   ///
   /// In en, this message translates to:

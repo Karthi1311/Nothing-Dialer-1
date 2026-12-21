@@ -26,6 +26,9 @@ class LocalAdbBridgeProvider : ContentProvider() {
         private const val TAG = "LocalAdbBridgeProvider"
         const val METHOD_REGISTER_BINDER = "registerBinder"
         const val EXTRA_BINDER = "binder"
+        const val EXTRA_REATTACH_SECRET = "reattachSecret"
+        const val EXTRA_SOCKET_NAME = "socketName"
+        const val EXTRA_APP_UID = "appUid"
 
         private val lock = Any()
 
@@ -158,7 +161,15 @@ class LocalAdbBridgeProvider : ContentProvider() {
         }
 
         Log.i(TAG, "Registered UID-$callingUid capture daemon cleanly")
-        return Bundle().apply { putBoolean("ok", true) }
+        val appCtx = context?.applicationContext
+        val reply = Bundle().apply { putBoolean("ok", true) }
+        if (appCtx != null) {
+            val (socketName, secret) = AdbRecorderBridge.getOrCreateReattachCredentials(appCtx)
+            reply.putString(EXTRA_SOCKET_NAME, socketName)
+            reply.putString(EXTRA_REATTACH_SECRET, secret)
+            reply.putInt(EXTRA_APP_UID, Process.myUid())
+        }
+        return reply
     }
 
     override fun query(

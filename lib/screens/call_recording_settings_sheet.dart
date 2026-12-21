@@ -44,6 +44,9 @@ class _RecordingEngineStatus {
   final bool adbPairedBefore;
   final int? adbPairingPort;
   final int? adbConnectPort;
+  final bool adbWifiConnected;
+  final bool? adbWirelessEnabled;
+  final String adbStatusStage;
   final bool microphoneGranted;
 
   const _RecordingEngineStatus({
@@ -56,6 +59,9 @@ class _RecordingEngineStatus {
     this.adbPairedBefore = false,
     this.adbPairingPort,
     this.adbConnectPort,
+    this.adbWifiConnected = true,
+    this.adbWirelessEnabled,
+    this.adbStatusStage = 'idle',
     this.microphoneGranted = false,
   });
 
@@ -111,6 +117,11 @@ class _CallRecordingSettingsSheetState
           adbPairedBefore: raw['adbPairedBefore'] == true,
           adbPairingPort: (raw['adbPairingPort'] as num?)?.toInt(),
           adbConnectPort: (raw['adbConnectPort'] as num?)?.toInt(),
+          adbWifiConnected: raw['adbWifiConnected'] != false,
+          adbWirelessEnabled: raw['adbWirelessEnabled'] is bool
+              ? raw['adbWirelessEnabled'] as bool
+              : null,
+          adbStatusStage: (raw['adbStatusStage'] as String?) ?? 'idle',
           microphoneGranted: raw['microphoneGranted'] == true,
         );
       }
@@ -1052,8 +1063,14 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
   final _connectPortCtrl = TextEditingController();
 
   Timer? _pollTimer;
+  Timer? _mdnsSlowTimer;
   bool _busy = false;
   bool _showManualFields = false;
+  bool _mdnsSlow = false;
+  bool _pairedBefore = false;
+  bool _wifiConnected = true;
+  bool? _wirelessEnabled;
+  String _statusStage = 'idle';
   String? _error;
   int? _detectedPairingPort;
   int? _detectedConnectPort;
@@ -1062,6 +1079,10 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
   void initState() {
     super.initState();
     _error = widget.initialError;
+    _pairedBefore = widget.initialStatus.adbPairedBefore;
+    _wifiConnected = widget.initialStatus.adbWifiConnected;
+    _wirelessEnabled = widget.initialStatus.adbWirelessEnabled;
+    _statusStage = widget.initialStatus.adbStatusStage;
     _detectedPairingPort = widget.initialStatus.adbPairingPort;
     _detectedConnectPort = widget.initialStatus.adbConnectPort;
     if (_detectedPairingPort != null) {
@@ -1076,6 +1097,7 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _mdnsSlowTimer?.cancel();
     widget.channel.invokeMethod('stopAdbDiscovery').catchError((_) {});
     _pairingPortCtrl.dispose();
     _pairingCodeCtrl.dispose();
@@ -1087,6 +1109,13 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
     try {
       await widget.channel.invokeMethod('startAdbDiscovery');
     } catch (_) {}
+    _mdnsSlowTimer?.cancel();
+    _mdnsSlowTimer = Timer(const Duration(seconds: 6), () {
+      if (!mounted) return;
+      if (_detectedPairingPort == null && _detectedConnectPort == null) {
+        setState(() => _mdnsSlow = true);
+      }
+    });
     _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) {
       _pollPorts();
     });
@@ -1100,6 +1129,7 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
       if (!mounted || raw == null) return;
       if (raw['adbReady'] == true) {
         _pollTimer?.cancel();
+        _mdnsSlowTimer?.cancel();
         Navigator.pop(context, true);
         return;
       }
@@ -1108,6 +1138,15 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
       setState(() {
         _detectedPairingPort = pairPort;
         _detectedConnectPort = connPort;
+        _pairedBefore = raw['adbPairedBefore'] == true;
+        _wifiConnected = raw['adbWifiConnected'] != false;
+        _wirelessEnabled = raw['adbWirelessEnabled'] is bool
+            ? raw['adbWirelessEnabled'] as bool
+            : null;
+        _statusStage = (raw['adbStatusStage'] as String?) ?? _statusStage;
+        if (pairPort != null || connPort != null) {
+          _mdnsSlow = false;
+        }
         if (_pairingPortCtrl.text.isEmpty && pairPort != null) {
           _pairingPortCtrl.text = '$pairPort';
         }
@@ -1116,6 +1155,38 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
         }
       });
     } catch (_) {}
+  }
+
+  Future<void> _copyDiagnostics() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final text =
+          await widget.channel.invokeMethod<String>('getAdbDiagnostics') ?? '';
+      if (text.isNotEmpty) {
+        await Clipboard.setData(ClipboardData(text: text));
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.adbCopiedDebugInfo)));
+      }
+    } catch (_) {}
+  }
+
+  String? _buildLiveStatusHint(AppLocalizations l10n) {
+    if (_statusStage == 'paired_connecting') {
+      return l10n.adbStatusPairedConnecting;
+    }
+    if (!_wifiConnected) {
+      return l10n.adbStatusWifiOff;
+    }
+    if (_wirelessEnabled == false) {
+      return l10n.adbStatusWirelessOff;
+    }
+    if (_mdnsSlow && _detectedPairingPort == null && _detectedConnectPort == null) {
+      return l10n.adbStatusMdnsSlow;
+    }
+    return null;
   }
 
   Future<void> _openDevSettingsWithNotification() async {
@@ -1208,6 +1279,7 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final cs = Theme.of(context).colorScheme;
+    final liveHint = _buildLiveStatusHint(l10n);
 
     return AlertDialog(
       title: Text(l10n.adbSetupSheetTitle),
@@ -1229,7 +1301,7 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
               icon: const Icon(Icons.notifications_active_outlined, size: 18),
               label: Text(l10n.adbEngineActionPairNotification),
             ),
-            if (widget.initialStatus.adbPairedBefore) ...[
+            if (_pairedBefore) ...[
               const SizedBox(height: 8),
               FilledButton.tonal(
                 onPressed: _busy ? null : _submitQuickStart,
@@ -1242,6 +1314,20 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
                 ),
               ),
             ],
+            if (liveHint != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  liveHint,
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+                ),
+              ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 10),
               Container(
@@ -1250,9 +1336,30 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
                   color: cs.errorContainer,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: cs.onErrorContainer, fontSize: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _error!,
+                      style: TextStyle(color: cs.onErrorContainer, fontSize: 12),
+                    ),
+                    const SizedBox(height: 4),
+                    TextButton.icon(
+                      onPressed: _copyDiagnostics,
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 28),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        foregroundColor: cs.onErrorContainer,
+                      ),
+                      icon: const Icon(Icons.copy_rounded, size: 14),
+                      label: Text(
+                        l10n.adbCopyDebugInfo,
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

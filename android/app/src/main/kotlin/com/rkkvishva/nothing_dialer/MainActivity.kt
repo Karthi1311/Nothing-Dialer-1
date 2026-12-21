@@ -374,8 +374,12 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "stopAdbDiscovery" -> {
-                    AdbRecorderBridge.stopMdnsDiscovery()
+                    val force = call.argument<Boolean>("force") ?: false
+                    AdbRecorderBridge.stopMdnsDiscovery(force = force)
                     result.success(true)
+                }
+                "getAdbDiagnostics" -> {
+                    result.success(AdbRecorderBridge.buildDiagnosticsText(this))
                 }
                 "openWirelessDebuggingSettings" -> {
                     result.success(AdbRecorderBridge.openWirelessDebuggingSettings(this))

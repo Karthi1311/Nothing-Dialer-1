@@ -2205,6 +2205,28 @@ class AppLocalizationsSk extends AppLocalizations {
   String get adbConnectSectionTitle => 'Quick start (already paired)';
 
   @override
+  String get adbCopyDebugInfo => 'Copy debug info';
+
+  @override
+  String get adbCopiedDebugInfo => 'ADB diagnostics copied';
+
+  @override
+  String get adbStatusWifiOff =>
+      'Wi-Fi is disconnected — connect to Wi-Fi for Wireless debugging.';
+
+  @override
+  String get adbStatusWirelessOff =>
+      'Wireless debugging is OFF — turn it on in Developer options.';
+
+  @override
+  String get adbStatusPairedConnecting =>
+      'Paired — starting call audio service…';
+
+  @override
+  String get adbStatusMdnsSlow =>
+      'Local discovery is taking longer than usual — check VPN/hotspot or enter port manually.';
+
+  @override
   String get callRecordingModeOff => 'Off';
 
   @override

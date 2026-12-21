@@ -1,6 +1,7 @@
 package com.rkkvishva.nothing_dialer.adb
 
 import android.content.Context
+import android.net.LocalServerSocket
 import android.os.Binder
 import android.os.Build
 import android.os.Bundle
@@ -10,6 +11,10 @@ import android.os.Process
 import android.util.Log
 import androidx.annotation.Keep
 import com.rkkvishva.nothing_dialer.shizuku.ShizukuCallRecorderService
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 
 /**
  * Entry point launched under `uid=2000` (`com.android.shell`) via `/system/bin/app_process`
@@ -70,9 +75,132 @@ object AdbRecorderDaemon {
             return
         }
 
+        val socketName = reply.getString(LocalAdbBridgeProvider.EXTRA_SOCKET_NAME)
+        val reattachSecret = reply.getString(LocalAdbBridgeProvider.EXTRA_REATTACH_SECRET)
+        val appUid = reply.getInt(LocalAdbBridgeProvider.EXTRA_APP_UID, -1)
+        if (!socketName.isNullOrBlank() && !reattachSecret.isNullOrBlank() && appUid > 0) {
+            startReattachServer(
+                callerCtx = callerCtx,
+                authority = authority,
+                service = service,
+                socketName = socketName,
+                reattachSecret = reattachSecret,
+                appUid = appUid,
+            )
+        }
+
         Log.i(TAG, "Daemon active (uid=${Process.myUid()}) for $targetPackage")
         System.err.println("Daemon active uid=${Process.myUid()}")
         Looper.loop()
+    }
+
+    /**
+     * Sleeps on an abstract Unix domain socket (0% idle CPU / no wakelock) so that if
+     * Android kills or updates the Dialer app process while this `uid=2000` daemon is
+     * still alive, the app can re-attach instantaneously with Wireless Debugging OFF.
+     *
+     * Security: verifies BOTH `peerCredentials.uid == appUid` AND constant-time secret
+     * match before re-pushing the binder using the caller's fresh one-time nonce.
+     */
+    private fun startReattachServer(
+        callerCtx: Context?,
+        authority: String,
+        service: ShizukuCallRecorderService,
+        socketName: String,
+        reattachSecret: String,
+        appUid: Int,
+    ) {
+        val expectedBytes = reattachSecret.toByteArray(StandardCharsets.UTF_8)
+        Thread({
+            var server: LocalServerSocket? = null
+            for (attempt in 0 until 6) {
+                try {
+                    server = LocalServerSocket(socketName)
+                    break
+                } catch (t: Throwable) {
+                    if (attempt == 5) {
+                        Log.w(TAG, "Could not bind re-attach socket: ${t.message}")
+                        return@Thread
+                    }
+                    try {
+                        Thread.sleep(250L)
+                    } catch (_: InterruptedException) {
+                        return@Thread
+                    }
+                }
+            }
+            val bound = server ?: return@Thread
+            Log.i(TAG, "Re-attach socket listening for uid=$appUid")
+            try {
+                while (true) {
+                    val client = bound.accept()
+                    try {
+                        client.soTimeout = 2_000
+                        val peerUid = client.peerCredentials?.uid ?: -1
+                        if (peerUid != appUid) {
+                            Log.w(TAG, "Rejected re-attach socket peer uid=$peerUid")
+                            try {
+                                client.outputStream.write("ERR\n".toByteArray(StandardCharsets.UTF_8))
+                                client.outputStream.flush()
+                            } catch (_: Throwable) {}
+                            continue
+                        }
+                        val line = BufferedReader(
+                            InputStreamReader(client.inputStream, StandardCharsets.UTF_8),
+                        ).readLine()?.trim().orEmpty()
+                        val parts = line.split(' ', limit = 2)
+                        val nonce = parts.getOrNull(0).orEmpty()
+                        val providedSecret = parts.getOrNull(1).orEmpty()
+                        val secretMatch = providedSecret.isNotEmpty() && MessageDigest.isEqual(
+                            expectedBytes,
+                            providedSecret.toByteArray(StandardCharsets.UTF_8),
+                        )
+                        if (nonce.length < 16 || !secretMatch) {
+                            Log.w(TAG, "Rejected re-attach handshake (invalid secret/nonce)")
+                            try {
+                                client.outputStream.write("ERR\n".toByteArray(StandardCharsets.UTF_8))
+                                client.outputStream.flush()
+                            } catch (_: Throwable) {}
+                            continue
+                        }
+
+                        val extras = Bundle().apply {
+                            putBinder(LocalAdbBridgeProvider.EXTRA_BINDER, service.asBinder())
+                        }
+                        val reReply = callProviderExternal(
+                            callerCtx = callerCtx,
+                            authority = authority,
+                            method = LocalAdbBridgeProvider.METHOD_REGISTER_BINDER,
+                            arg = nonce,
+                            extras = extras,
+                        )
+                        val ok = reReply?.getBoolean("ok") == true
+                        client.outputStream.write(
+                            (if (ok) "OK\n" else "ERR\n").toByteArray(StandardCharsets.UTF_8),
+                        )
+                        client.outputStream.flush()
+                        if (ok) {
+                            Log.i(TAG, "Re-attached live capture binder to app uid=$appUid")
+                        }
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "Re-attach client error: ${t.message}")
+                    } finally {
+                        try {
+                            client.close()
+                        } catch (_: Throwable) {}
+                    }
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "Re-attach socket loop ended: ${t.message}")
+            } finally {
+                try {
+                    bound.close()
+                } catch (_: Throwable) {}
+            }
+        }, "nd-adb-reattach").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     /**

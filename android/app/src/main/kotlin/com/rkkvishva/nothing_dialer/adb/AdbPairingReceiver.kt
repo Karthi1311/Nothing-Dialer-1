@@ -62,15 +62,24 @@ class AdbPairingReceiver : BroadcastReceiver() {
                 val (pairingPort, pairingCode) = parsed
                 val pendingResult = goAsync()
                 AdbPairingNotifier.showPairingInProgress(ctx, pairingPort)
-                AdbRecorderBridge.pairAndStart(ctx, pairingPort, pairingCode) { ok, err ->
+                AdbRecorderBridge.pairAndStart(
+                    context = ctx,
+                    pairingPort = pairingPort,
+                    pairingCode = pairingCode,
+                    onPairedWaitingConnect = {
+                        AdbPairingNotifier.showPairedConnecting(ctx)
+                    },
+                ) { ok, err ->
                     try {
                         if (ok) {
                             AdbPairingNotifier.showSuccess(ctx)
                         } else {
-                            AdbPairingNotifier.showPrompt(
-                                ctx,
-                                errorText = err ?: ctx.getString(R.string.adb_recorder_pair_failed),
-                            )
+                            val retryText = if (AdbRecorderBridge.statusStage == "connect_failed") {
+                                ctx.getString(R.string.adb_notif_paired_retry_desc)
+                            } else {
+                                err ?: ctx.getString(R.string.adb_recorder_pair_failed)
+                            }
+                            AdbPairingNotifier.showPrompt(ctx, errorText = retryText)
                         }
                     } finally {
                         pendingResult.finish()
