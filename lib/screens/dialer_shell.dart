@@ -491,7 +491,7 @@ class _DialerShellState extends State<DialerShell>
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
         child: Row(
           children: [
             Expanded(
@@ -499,8 +499,9 @@ class _DialerShellState extends State<DialerShell>
                 borderRadius: BorderRadius.circular(32),
                 padding: const EdgeInsets.all(5),
                 child: SizedBox(
-                  height: 54,
+                  height: 50,
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
                         child: _NavItem(
@@ -560,8 +561,8 @@ class _DialerShellState extends State<DialerShell>
                     clipBehavior: Clip.antiAlias,
                     elevation: 0,
                     child: SizedBox(
-                      width: 62,
-                      height: 62,
+                      width: 60,
+                      height: 60,
                       child: Icon(
                         Icons.dialpad_rounded,
                         color: fabIconColor,
@@ -689,33 +690,44 @@ class _NavItem extends StatelessWidget {
     final fg = selected
         ? cs.onSurface
         : cs.onSurfaceVariant.withValues(alpha: 0.72);
-    return Material(
-      color: selected ? activeFill : Colors.transparent,
-      borderRadius: BorderRadius.circular(28),
-      child: InkWell(
-        onTap: onTap,
+    return SizedBox.expand(
+      child: Material(
+        color: selected ? activeFill : Colors.transparent,
         borderRadius: BorderRadius.circular(28),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 20, color: fg),
-            const SizedBox(width: 7),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.dialerTextStyle(
-                  DialerFontRole.button,
-                  TextStyle(
-                    fontSize: 13,
-                    color: fg,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(28),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 20, color: fg),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.dialerTextStyle(
+                        DialerFontRole.button,
+                        TextStyle(
+                          fontSize: 13.5,
+                          color: fg,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w400,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

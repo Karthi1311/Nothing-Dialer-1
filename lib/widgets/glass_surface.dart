@@ -43,14 +43,14 @@ class GlassSurface extends StatelessWidget {
         final bg = tintColor ??
             (useGlass
                 ? (isDark
-                    ? const Color(0xFF1A1A1E).withValues(alpha: 0.64)
+                    ? const Color(0xFF18181D).withValues(alpha: 0.58)
                     : Colors.white.withValues(alpha: 0.72))
                 : cs.surfaceContainerHigh);
         final border = borderColor ??
             (useGlass
                 ? (isDark
-                    ? Colors.white.withValues(alpha: 0.14)
-                    : Colors.black.withValues(alpha: 0.08))
+                    ? Colors.white.withValues(alpha: 0.18)
+                    : Colors.black.withValues(alpha: 0.10))
                 : cs.outlineVariant.withValues(alpha: 0.45));
 
         final box = Container(
@@ -65,12 +65,12 @@ class GlassSurface extends StatelessWidget {
                     end: Alignment.bottomRight,
                     colors: isDark
                         ? [
-                            Colors.white.withValues(alpha: 0.10),
-                            Colors.white.withValues(alpha: 0.02),
+                            Colors.white.withValues(alpha: 0.12),
+                            Colors.white.withValues(alpha: 0.03),
                           ]
                         : [
-                            Colors.white.withValues(alpha: 0.85),
-                            Colors.white.withValues(alpha: 0.50),
+                            Colors.white.withValues(alpha: 0.88),
+                            Colors.white.withValues(alpha: 0.54),
                           ],
                   )
                 : null,

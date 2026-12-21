@@ -413,55 +413,68 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  Row(
                     children: [
-                      ActionChip(
-                        label: Text(l10n.historyRemind30Min),
-                        onPressed: () => Navigator.pop(
-                          ctx,
-                          DateTime.now().add(const Duration(minutes: 30)),
+                      Expanded(
+                        child: _ReminderQuickChip(
+                          label: l10n.historyRemind30Min,
+                          onTap: () => Navigator.pop(
+                            ctx,
+                            DateTime.now().add(const Duration(minutes: 30)),
+                          ),
                         ),
                       ),
-                      ActionChip(
-                        label: Text(l10n.historyRemind1Hr),
-                        onPressed: () => Navigator.pop(
-                          ctx,
-                          DateTime.now().add(const Duration(hours: 1)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ReminderQuickChip(
+                          label: l10n.historyRemind1Hr,
+                          onTap: () => Navigator.pop(
+                            ctx,
+                            DateTime.now().add(const Duration(hours: 1)),
+                          ),
                         ),
                       ),
-                      ActionChip(
-                        label: Text(l10n.historyRemindTonight),
-                        onPressed: () => Navigator.pop(ctx, tonight),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ReminderQuickChip(
+                          label: l10n.historyRemindTonight,
+                          onTap: () => Navigator.pop(ctx, tonight),
+                        ),
                       ),
-                      ActionChip(
-                        avatar: const Icon(Icons.schedule_rounded, size: 16),
-                        label: Text(l10n.historyRemindCustom),
-                        onPressed: () async {
-                          final d = await showDatePicker(
-                            context: ctx,
-                            firstDate: now,
-                            lastDate: now.add(const Duration(days: 365)),
-                            initialDate: now,
-                          );
-                          if (d == null || !ctx.mounted) return;
-                          final t = await showTimePicker(
-                            context: ctx,
-                            initialTime: TimeOfDay.fromDateTime(
-                              now.add(const Duration(minutes: 30)),
-                            ),
-                          );
-                          if (t == null || !ctx.mounted) return;
-                          final dt = DateTime(
-                            d.year,
-                            d.month,
-                            d.day,
-                            t.hour,
-                            t.minute,
-                          );
-                          Navigator.pop(ctx, dt);
-                        },
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ReminderQuickChip(
+                          icon: Icons.schedule_rounded,
+                          label: l10n.historyRemindCustom,
+                          onTap: () async {
+                            final d = await showDatePicker(
+                              context: ctx,
+                              firstDate: now,
+                              lastDate: now.add(const Duration(days: 365)),
+                              initialDate: now,
+                            );
+                            if (d == null || !ctx.mounted) return;
+                            final t = await showTimePicker(
+                              context: ctx,
+                              initialTime: TimeOfDay.fromDateTime(
+                                now.add(const Duration(minutes: 30)),
+                              ),
+                            );
+                            if (t == null || !ctx.mounted) return;
+                            final dt = DateTime(
+                              d.year,
+                              d.month,
+                              d.day,
+                              t.hour,
+                              t.minute,
+                            );
+                            Navigator.pop(ctx, dt);
+                          },
+                        ),
                       ),
                     ],
                   ),
@@ -581,30 +594,27 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _placeCallFromHistory,
-                  icon: const Icon(Icons.call_outlined, size: 18),
-                  label: Text(l10n.historyActionCall),
+                child: _HistoryActionPill(
+                  icon: Icons.call_outlined,
+                  label: l10n.historyActionCall,
+                  onTap: _placeCallFromHistory,
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: _openReminderSheet,
-                  icon: const Icon(Icons.notifications_active_outlined, size: 18),
-                  label: Text(
-                    l10n.historyActionRemind,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                child: _HistoryActionPill(
+                  icon: Icons.notifications_active_outlined,
+                  label: l10n.historyActionRemind,
+                  filled: true,
+                  onTap: _openReminderSheet,
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _openSmsFromHistory,
-                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
-                  label: Text(l10n.historyActionMessage),
+                child: _HistoryActionPill(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  label: l10n.historyActionMessage,
+                  onTap: _openSmsFromHistory,
                 ),
               ),
             ],
@@ -1219,14 +1229,19 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                     onPressed: () => _editNoteForEntry(entry),
                   ),
                 ],
-                if (!_selectionMode && rec != null) ...[
+                if (!_selectionMode) ...[
                   const SizedBox(width: 2),
-                  Icon(
-                    isExpanded
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
-                    size: 20,
-                    color: cs.onSurfaceVariant,
+                  SizedBox(
+                    width: 22,
+                    child: rec != null
+                        ? Icon(
+                            isExpanded
+                                ? Icons.expand_less_rounded
+                                : Icons.expand_more_rounded,
+                            size: 20,
+                            color: cs.onSurfaceVariant,
+                          )
+                        : null,
                   ),
                 ],
               ],
@@ -1286,6 +1301,123 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
             ),
           ),
       ],
+    );
+  }
+}
+
+class _HistoryActionPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool filled;
+  final VoidCallback onTap;
+
+  const _HistoryActionPill({
+    required this.icon,
+    required this.label,
+    this.filled = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final bg = filled ? cs.secondaryContainer : Colors.transparent;
+    final fg = filled ? cs.onSecondaryContainer : cs.onSurface;
+    final border = filled
+        ? Border.all(color: cs.primary.withValues(alpha: 0.18))
+        : Border.all(color: cs.outline.withValues(alpha: 0.55));
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          height: 42,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            border: border,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: fg),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReminderQuickChip extends StatelessWidget {
+  final IconData? icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _ReminderQuickChip({
+    this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          height: 42,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            border: Border.all(color: cs.outline.withValues(alpha: 0.45)),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 16, color: cs.onSurface),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: cs.onSurface,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
