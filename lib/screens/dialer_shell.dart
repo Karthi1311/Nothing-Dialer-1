@@ -483,10 +483,12 @@ class _DialerShellState extends State<DialerShell>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cs = Theme.of(context).colorScheme;
     final activePillColor = isDark
-        ? Colors.white.withValues(alpha: 0.14)
+        ? Colors.white.withValues(alpha: 0.18)
+        : Colors.white.withValues(alpha: 0.72);
+    final activePillBorder = isDark
+        ? Colors.white.withValues(alpha: 0.28)
         : Colors.black.withValues(alpha: 0.08);
-    final fabColor = cs.primary;
-    final fabIconColor = cs.onPrimary;
+    final fabIconColor = cs.onSurface;
 
     return SafeArea(
       top: false,
@@ -509,6 +511,7 @@ class _DialerShellState extends State<DialerShell>
                           label: l10n.recents,
                           selected: _currentIndex == 0,
                           activeFill: activePillColor,
+                          activeBorder: activePillBorder,
                           onTap: () => _onTabTapped(0),
                         ),
                       ),
@@ -519,6 +522,7 @@ class _DialerShellState extends State<DialerShell>
                           label: l10n.contacts,
                           selected: _currentIndex == 1,
                           activeFill: activePillColor,
+                          activeBorder: activePillBorder,
                           onTap: () => _onTabTapped(1),
                         ),
                       ),
@@ -537,37 +541,16 @@ class _DialerShellState extends State<DialerShell>
               onTapCancel: () => _fabCtrl?.reverse(),
               child: ScaleTransition(
                 scale: _fabScale,
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: isDark ? 0.45 : 0.18,
-                        ),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Material(
-                    color: fabColor,
-                    shape: CircleBorder(
-                      side: BorderSide(
-                        color: fabIconColor.withValues(alpha: 0.22),
-                        width: 1.2,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    elevation: 0,
-                    child: SizedBox(
-                      width: 60,
-                      height: 60,
-                      child: Icon(
-                        Icons.dialpad_rounded,
-                        color: fabIconColor,
-                        size: 26,
-                      ),
+                child: GlassSurface(
+                  borderRadius: BorderRadius.circular(30),
+                  borderWidth: 1.4,
+                  child: SizedBox(
+                    width: 60,
+                    height: 60,
+                    child: Icon(
+                      Icons.dialpad_rounded,
+                      color: fabIconColor,
+                      size: 26,
                     ),
                   ),
                 ),
@@ -674,6 +657,7 @@ class _NavItem extends StatelessWidget {
   final String label;
   final bool selected;
   final Color activeFill;
+  final Color activeBorder;
   final VoidCallback onTap;
 
   const _NavItem({
@@ -681,6 +665,7 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.activeFill,
+    required this.activeBorder,
     required this.onTap,
   });
 
@@ -692,39 +677,48 @@ class _NavItem extends StatelessWidget {
         : cs.onSurfaceVariant.withValues(alpha: 0.72);
     return SizedBox.expand(
       child: Material(
-        color: selected ? activeFill : Colors.transparent,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(28),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 20, color: fg),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.dialerTextStyle(
-                        DialerFontRole.button,
-                        TextStyle(
-                          fontSize: 13.5,
-                          color: fg,
-                          fontWeight:
-                              selected ? FontWeight.w600 : FontWeight.w400,
+          child: Container(
+            decoration: selected
+                ? BoxDecoration(
+                    color: activeFill,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: activeBorder, width: 1),
+                  )
+                : null,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 20, color: fg),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.dialerTextStyle(
+                          DialerFontRole.button,
+                          TextStyle(
+                            fontSize: 13.5,
+                            color: fg,
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.w400,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
