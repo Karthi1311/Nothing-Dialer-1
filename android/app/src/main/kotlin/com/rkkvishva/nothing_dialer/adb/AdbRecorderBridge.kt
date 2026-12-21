@@ -3,8 +3,6 @@ package com.rkkvishva.nothing_dialer.adb
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
-import android.net.LocalSocket
-import android.net.LocalSocketAddress
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
@@ -19,12 +17,15 @@ import io.github.muntashirakon.adb.android.AdbMdns
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Manages built-in Android 11+ Wireless Debugging (`adb pair` + `adb connect`) and launches
@@ -46,6 +47,7 @@ object AdbRecorderBridge {
     private const val PREFS_NAME = "nothing_dialer_adb_prefs"
     private const val PREF_ADB_PAIRED = "adb_recorder_paired_once"
     private const val PREF_REATTACH_SECRET = "adb_reattach_secret"
+    private const val PREF_REATTACH_PORT = "adb_reattach_port"
     private const val LOOPBACK = "127.0.0.1"
     private const val MDNS_IDLE_TIMEOUT_MS = 150_000L
     private const val AUTO_RECONNECT_COOLDOWN_MS = 15_000L
@@ -126,7 +128,7 @@ object AdbRecorderBridge {
             .getBoolean(PREF_ADB_PAIRED, false)
 
     @Synchronized
-    fun getOrCreateReattachCredentials(context: Context): Pair<String, String> {
+    fun getOrCreateReattachSecret(context: Context): String {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         var secret = prefs.getString(PREF_REATTACH_SECRET, null)
         if (secret.isNullOrBlank() || secret.length < 32) {
@@ -135,16 +137,34 @@ object AdbRecorderBridge {
             secret = bytes.joinToString("") { "%02x".format(it) }
             prefs.edit().putString(PREF_REATTACH_SECRET, secret).apply()
         }
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest("${context.packageName}:$secret".toByteArray(StandardCharsets.UTF_8))
-        val socketName = "nd_adb_" + digest.take(12).joinToString("") { "%02x".format(it) }
-        return socketName to secret
+        return secret
     }
 
-    private fun hasReattachCredentials(context: Context): Boolean =
-        !context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(PREF_REATTACH_SECRET, null)
-            .isNullOrBlank()
+    fun saveReattachPort(context: Context, port: Int) {
+        if (port !in 1..65535) return
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(PREF_REATTACH_PORT, port)
+            .apply()
+    }
+
+    private fun getReattachPort(context: Context): Int {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(PREF_REATTACH_PORT, -1)
+    }
+
+    private fun hasReattachCredentials(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return !prefs.getString(PREF_REATTACH_SECRET, null).isNullOrBlank() &&
+            prefs.getInt(PREF_REATTACH_PORT, -1) in 1..65535
+    }
+
+    private fun hmacSha256Hex(secret: String, data: String): String {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(secret.toByteArray(StandardCharsets.UTF_8), "HmacSHA256"))
+        return mac.doFinal(data.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
 
     fun isWifiConnected(context: Context): Boolean {
         return try {
@@ -343,22 +363,25 @@ object AdbRecorderBridge {
 
     private fun tryReattachExistingDaemon(appCtx: Context): Boolean {
         if (isReady()) return true
-        if (!hasReattachCredentials(appCtx)) return false
-        val (socketName, secret) = getOrCreateReattachCredentials(appCtx)
+        val port = getReattachPort(appCtx)
+        if (port !in 1..65535) return false
+        val secret = getOrCreateReattachSecret(appCtx)
         val nonceBytes = ByteArray(16)
         random.nextBytes(nonceBytes)
         val nonce = nonceBytes.joinToString("") { "%02x".format(it) }
+        val hmacHex = hmacSha256Hex(secret, nonce)
         val latch = LocalAdbBridgeProvider.prepareRegistration(nonce)
         return try {
-            LocalSocket().use { socket ->
-                socket.connect(LocalSocketAddress(socketName, LocalSocketAddress.Namespace.ABSTRACT))
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress(LOOPBACK, port), 500)
                 socket.soTimeout = 1_500
-                socket.outputStream.write("$nonce $secret\n".toByteArray(StandardCharsets.UTF_8))
-                socket.outputStream.flush()
+                socket.getOutputStream().write("$nonce $hmacHex\n".toByteArray(StandardCharsets.UTF_8))
+                socket.getOutputStream().flush()
                 val resp = BufferedReader(
-                    InputStreamReader(socket.inputStream, StandardCharsets.UTF_8),
+                    InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8),
                 ).readLine()?.trim()
                 if (resp != "OK") {
+                    Log.d(TAG, "Re-attach rejected by daemon on port $port: $resp")
                     return false
                 }
             }
@@ -366,12 +389,13 @@ object AdbRecorderBridge {
             if (svc != null) {
                 statusStage = "active"
                 lastError = null
-                Log.i(TAG, "Re-attached to running UID-2000 daemon via LocalSocket")
+                Log.i(TAG, "Re-attached to running UID-2000 daemon via loopback port $port")
                 true
             } else {
                 false
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            Log.d(TAG, "Re-attach unavailable on port $port: ${t.message}")
             false
         } finally {
             LocalAdbBridgeProvider.clearPendingToken(nonce)

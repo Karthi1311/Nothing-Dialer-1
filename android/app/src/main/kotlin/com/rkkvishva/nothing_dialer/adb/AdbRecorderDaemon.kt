@@ -1,7 +1,6 @@
 package com.rkkvishva.nothing_dialer.adb
 
 import android.content.Context
-import android.net.LocalServerSocket
 import android.os.Binder
 import android.os.Build
 import android.os.Bundle
@@ -13,8 +12,12 @@ import androidx.annotation.Keep
 import com.rkkvishva.nothing_dialer.shizuku.ShizukuCallRecorderService
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Entry point launched under `uid=2000` (`com.android.shell`) via `/system/bin/app_process`
@@ -47,9 +50,19 @@ object AdbRecorderDaemon {
         val service = ShizukuCallRecorderService()
         val callerCtx = service.resolveCaptureContext()
 
+        val reattachServer = try {
+            ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
+        } catch (t: Throwable) {
+            Log.w(TAG, "Could not bind loopback re-attach socket: ${t.message}")
+            null
+        }
+
         val authority = "$targetPackage.adb_bridge"
         val extras = Bundle().apply {
             putBinder(LocalAdbBridgeProvider.EXTRA_BINDER, service.asBinder())
+            if (reattachServer != null) {
+                putInt(LocalAdbBridgeProvider.EXTRA_REATTACH_PORT, reattachServer.localPort)
+            }
         }
 
         val reply = try {
@@ -69,24 +82,28 @@ object AdbRecorderDaemon {
         }
 
         if (reply?.getBoolean("ok") != true) {
+            try {
+                reattachServer?.close()
+            } catch (_: Throwable) {}
             val msg = "Registration rejected or failed for $targetPackage"
             Log.e(TAG, msg)
             System.err.println(msg)
             return
         }
 
-        val socketName = reply.getString(LocalAdbBridgeProvider.EXTRA_SOCKET_NAME)
         val reattachSecret = reply.getString(LocalAdbBridgeProvider.EXTRA_REATTACH_SECRET)
-        val appUid = reply.getInt(LocalAdbBridgeProvider.EXTRA_APP_UID, -1)
-        if (!socketName.isNullOrBlank() && !reattachSecret.isNullOrBlank() && appUid > 0) {
+        if (reattachServer != null && !reattachSecret.isNullOrBlank()) {
             startReattachServer(
                 callerCtx = callerCtx,
                 authority = authority,
                 service = service,
-                socketName = socketName,
+                server = reattachServer,
                 reattachSecret = reattachSecret,
-                appUid = appUid,
             )
+        } else {
+            try {
+                reattachServer?.close()
+            } catch (_: Throwable) {}
         }
 
         Log.i(TAG, "Daemon active (uid=${Process.myUid()}) for $targetPackage")
@@ -95,71 +112,48 @@ object AdbRecorderDaemon {
     }
 
     /**
-     * Sleeps on an abstract Unix domain socket (0% idle CPU / no wakelock) so that if
-     * Android kills or updates the Dialer app process while this `uid=2000` daemon is
-     * still alive, the app can re-attach instantaneously with Wireless Debugging OFF.
+     * Sleeps on a loopback-only TCP socket (`127.0.0.1:<ephemeral>`, 0% idle CPU / no wakelock).
+     * Unlike abstract Unix sockets (blocked by Android SELinux between `untrusted_app` and `shell`),
+     * loopback TCP is allowed cleanly.
      *
-     * Security: verifies BOTH `peerCredentials.uid == appUid` AND constant-time secret
-     * match before re-pushing the binder using the caller's fresh one-time nonce.
+     * Security: client proves possession of the 256-bit secret using HMAC-SHA256 over a fresh
+     * nonce (the secret is never sent over TCP). Even after auth, the binder is NEVER sent over
+     * TCP — the daemon pushes it over Android Binder to `LocalAdbBridgeProvider`, which enforces
+     * `callingUid == SHELL_UID || 0` and the exact one-time nonce.
      */
     private fun startReattachServer(
         callerCtx: Context?,
         authority: String,
         service: ShizukuCallRecorderService,
-        socketName: String,
+        server: ServerSocket,
         reattachSecret: String,
-        appUid: Int,
     ) {
-        val expectedBytes = reattachSecret.toByteArray(StandardCharsets.UTF_8)
+        val secretKey = SecretKeySpec(reattachSecret.toByteArray(StandardCharsets.UTF_8), "HmacSHA256")
         Thread({
-            var server: LocalServerSocket? = null
-            for (attempt in 0 until 6) {
-                try {
-                    server = LocalServerSocket(socketName)
-                    break
-                } catch (t: Throwable) {
-                    if (attempt == 5) {
-                        Log.w(TAG, "Could not bind re-attach socket: ${t.message}")
-                        return@Thread
-                    }
-                    try {
-                        Thread.sleep(250L)
-                    } catch (_: InterruptedException) {
-                        return@Thread
-                    }
-                }
-            }
-            val bound = server ?: return@Thread
-            Log.i(TAG, "Re-attach socket listening for uid=$appUid")
+            Log.i(TAG, "Re-attach loopback socket listening on 127.0.0.1:${server.localPort}")
             try {
                 while (true) {
-                    val client = bound.accept()
+                    val client = server.accept()
                     try {
                         client.soTimeout = 2_000
-                        val peerUid = client.peerCredentials?.uid ?: -1
-                        if (peerUid != appUid) {
-                            Log.w(TAG, "Rejected re-attach socket peer uid=$peerUid")
-                            try {
-                                client.outputStream.write("ERR\n".toByteArray(StandardCharsets.UTF_8))
-                                client.outputStream.flush()
-                            } catch (_: Throwable) {}
-                            continue
-                        }
                         val line = BufferedReader(
-                            InputStreamReader(client.inputStream, StandardCharsets.UTF_8),
+                            InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8),
                         ).readLine()?.trim().orEmpty()
                         val parts = line.split(' ', limit = 2)
                         val nonce = parts.getOrNull(0).orEmpty()
-                        val providedSecret = parts.getOrNull(1).orEmpty()
-                        val secretMatch = providedSecret.isNotEmpty() && MessageDigest.isEqual(
-                            expectedBytes,
-                            providedSecret.toByteArray(StandardCharsets.UTF_8),
-                        )
-                        if (nonce.length < 16 || !secretMatch) {
-                            Log.w(TAG, "Rejected re-attach handshake (invalid secret/nonce)")
+                        val providedHmacHex = parts.getOrNull(1).orEmpty().lowercase()
+                        val expectedHmacHex = hmacSha256Hex(secretKey, nonce)
+                        val hmacOk = nonce.length >= 16 &&
+                            providedHmacHex.length == expectedHmacHex.length &&
+                            MessageDigest.isEqual(
+                                expectedHmacHex.toByteArray(StandardCharsets.UTF_8),
+                                providedHmacHex.toByteArray(StandardCharsets.UTF_8),
+                            )
+                        if (!hmacOk) {
+                            Log.w(TAG, "Rejected re-attach handshake (invalid HMAC/nonce)")
                             try {
-                                client.outputStream.write("ERR\n".toByteArray(StandardCharsets.UTF_8))
-                                client.outputStream.flush()
+                                client.getOutputStream().write("ERR\n".toByteArray(StandardCharsets.UTF_8))
+                                client.getOutputStream().flush()
                             } catch (_: Throwable) {}
                             continue
                         }
@@ -175,12 +169,12 @@ object AdbRecorderDaemon {
                             extras = extras,
                         )
                         val ok = reReply?.getBoolean("ok") == true
-                        client.outputStream.write(
+                        client.getOutputStream().write(
                             (if (ok) "OK\n" else "ERR\n").toByteArray(StandardCharsets.UTF_8),
                         )
-                        client.outputStream.flush()
+                        client.getOutputStream().flush()
                         if (ok) {
-                            Log.i(TAG, "Re-attached live capture binder to app uid=$appUid")
+                            Log.i(TAG, "Re-attached live capture binder via loopback auth")
                         }
                     } catch (t: Throwable) {
                         Log.w(TAG, "Re-attach client error: ${t.message}")
@@ -194,13 +188,20 @@ object AdbRecorderDaemon {
                 Log.w(TAG, "Re-attach socket loop ended: ${t.message}")
             } finally {
                 try {
-                    bound.close()
+                    server.close()
                 } catch (_: Throwable) {}
             }
         }, "nd-adb-reattach").apply {
             isDaemon = true
             start()
         }
+    }
+
+    private fun hmacSha256Hex(key: SecretKeySpec, data: String): String {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(key)
+        return mac.doFinal(data.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
     }
 
     /**

@@ -27,8 +27,7 @@ class LocalAdbBridgeProvider : ContentProvider() {
         const val METHOD_REGISTER_BINDER = "registerBinder"
         const val EXTRA_BINDER = "binder"
         const val EXTRA_REATTACH_SECRET = "reattachSecret"
-        const val EXTRA_SOCKET_NAME = "socketName"
-        const val EXTRA_APP_UID = "appUid"
+        const val EXTRA_REATTACH_PORT = "reattachPort"
 
         private val lock = Any()
 
@@ -164,10 +163,12 @@ class LocalAdbBridgeProvider : ContentProvider() {
         val appCtx = context?.applicationContext
         val reply = Bundle().apply { putBoolean("ok", true) }
         if (appCtx != null) {
-            val (socketName, secret) = AdbRecorderBridge.getOrCreateReattachCredentials(appCtx)
-            reply.putString(EXTRA_SOCKET_NAME, socketName)
+            val incomingPort = extras?.getInt(EXTRA_REATTACH_PORT, -1) ?: -1
+            if (incomingPort in 1..65535) {
+                AdbRecorderBridge.saveReattachPort(appCtx, incomingPort)
+            }
+            val secret = AdbRecorderBridge.getOrCreateReattachSecret(appCtx)
             reply.putString(EXTRA_REATTACH_SECRET, secret)
-            reply.putInt(EXTRA_APP_UID, Process.myUid())
         }
         return reply
     }
