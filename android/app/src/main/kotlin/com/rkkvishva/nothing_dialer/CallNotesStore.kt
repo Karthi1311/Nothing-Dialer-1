@@ -44,7 +44,7 @@ object CallNotesStore {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_NOTES, arr.toString())
-            .apply()
+            .commit()
     }
 
     @Synchronized
@@ -70,7 +70,7 @@ object CallNotesStore {
                 existingKey.startsWith("ts:") &&
                 normalizeNumberKey(obj.optString("number")) == numKey &&
                 timestampMs > 0 &&
-                kotlin.math.abs(obj.optLong("timestampMs", 0L) - timestampMs) <= 120_000L
+                kotlin.math.abs(obj.optLong("timestampMs", 0L) - timestampMs) <= MATCH_WINDOW_MS
             ) {
                 continue
             }
@@ -105,7 +105,7 @@ object CallNotesStore {
             if (obj.optString("numKey") != numKey) continue
             val ts = obj.optLong("timestampMs", 0L)
             val diff = kotlin.math.abs(ts - timestampMs)
-            if (diff <= 120_000L && diff < bestDiff) {
+            if (diff <= MATCH_WINDOW_MS && diff < bestDiff) {
                 bestDiff = diff
                 best = obj.optString("text").takeIf { it.isNotBlank() }
             }
@@ -136,6 +136,33 @@ object CallNotesStore {
         }
         return out.sortedByDescending { (it["timestampMs"] as? Long) ?: 0L }
     }
+
+    @Synchronized
+    fun getAllNotes(context: Context): List<Map<String, Any?>> {
+        val arr = loadAll(context)
+        val out = mutableListOf<Map<String, Any?>>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val text = obj.optString("text").trim()
+            if (text.isEmpty()) continue
+            out.add(
+                mapOf(
+                    "key" to obj.optString("key"),
+                    "number" to obj.optString("number"),
+                    "timestampMs" to obj.optLong("timestampMs", 0L),
+                    "text" to text,
+                    "updatedAtMs" to obj.optLong("updatedAtMs", 0L),
+                ),
+            )
+        }
+        return out.sortedByDescending {
+            val updated = (it["updatedAtMs"] as? Long) ?: 0L
+            val ts = (it["timestampMs"] as? Long) ?: 0L
+            if (updated > ts) updated else ts
+        }
+    }
+
+    private const val MATCH_WINDOW_MS = 10 * 60_000L
 
     @Synchronized
     fun deleteNote(context: Context, key: String): Boolean {

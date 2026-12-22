@@ -99,6 +99,18 @@ object CallReminderStore {
     }
 
     @Synchronized
+    fun getAll(context: Context): List<Map<String, Any?>> {
+        val arr = pruneExpired(loadAll(context))
+        saveAll(context, arr)
+        val out = mutableListOf<Map<String, Any?>>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            out.add(toMap(obj))
+        }
+        return out.sortedBy { (it["triggerAtMs"] as? Long) ?: 0L }
+    }
+
+    @Synchronized
     fun removeById(context: Context, id: Int) {
         val arr = loadAll(context)
         val updated = JSONArray()

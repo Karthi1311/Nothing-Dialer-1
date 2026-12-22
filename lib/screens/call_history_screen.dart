@@ -51,6 +51,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
   List<CallLogEntry> _entries = [];
   Map<String, CallRecordingItem> _matchedRecordings = {};
   Map<String, CallNoteEntry> _matchedNotes = {};
+  List<CallNoteEntry> _unmatchedNotes = [];
   List<CallReminderItem> _reminders = [];
   List<Map<dynamic, dynamic>> _sims = [];
   ContactSimPref _simPref = ContactSimPref.system;
@@ -162,6 +163,11 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
       final matched = _matchRecordingsToEntries(filtered, recs);
       final notes = await CallNotesService.getForNumber(widget.number);
       final matchedNotes = _matchNotesToEntries(filtered, notes);
+      final matchedKeys = matchedNotes.values.map((n) => n.key).toSet();
+      final unmatchedNotes = [
+        for (final n in notes)
+          if (!matchedKeys.contains(n.key)) n,
+      ];
       final reminders = await CallReminderService.listForNumber(widget.number);
       final simPref = await ContactSimPrefs.load(
         contactId: widget.contactId,
@@ -183,6 +189,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
           _entries = filtered;
           _matchedRecordings = matched;
           _matchedNotes = matchedNotes;
+          _unmatchedNotes = unmatchedNotes;
           _reminders = reminders;
           _simPref = simPref;
           _sims = sims;
@@ -258,7 +265,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
         if (matched.containsKey(key)) continue;
         final start = e.timestamp ?? 0;
         final diff = (noteTs - start).abs();
-        if (diff <= 120000 && diff < bestDiff) {
+        if (diff <= 600000 && diff < bestDiff) {
           bestDiff = diff;
           best = e;
         }
@@ -422,6 +429,40 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                     children: [
                       Expanded(
                         child: _ReminderQuickChip(
+                          label: '2 min',
+                          onTap: () => Navigator.pop(
+                            ctx,
+                            DateTime.now().add(const Duration(minutes: 2)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ReminderQuickChip(
+                          label: '5 min',
+                          onTap: () => Navigator.pop(
+                            ctx,
+                            DateTime.now().add(const Duration(minutes: 5)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ReminderQuickChip(
+                          label: '15 min',
+                          onTap: () => Navigator.pop(
+                            ctx,
+                            DateTime.now().add(const Duration(minutes: 15)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ReminderQuickChip(
                           label: l10n.historyRemind30Min,
                           onTap: () => Navigator.pop(
                             ctx,
@@ -439,6 +480,13 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                           ),
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ReminderQuickChip(
+                          label: l10n.historyRemindTonight,
+                          onTap: () => Navigator.pop(ctx, tonight),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -446,8 +494,53 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                     children: [
                       Expanded(
                         child: _ReminderQuickChip(
-                          label: l10n.historyRemindTonight,
-                          onTap: () => Navigator.pop(ctx, tonight),
+                          icon: Icons.timer_outlined,
+                          label: 'Custom mins',
+                          onTap: () async {
+                            final minsCtrl = TextEditingController();
+                            final mins = await showDialog<int>(
+                              context: ctx,
+                              builder: (dCtx) => AlertDialog(
+                                title: const Text('Remind in minutes'),
+                                content: TextField(
+                                  controller: minsCtrl,
+                                  autofocus: true,
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  decoration: const InputDecoration(
+                                    hintText: 'e.g. 2, 5, 10, 45',
+                                    suffixText: 'min',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(dCtx),
+                                    child: Text(l10n.cancel),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () {
+                                      final v =
+                                          int.tryParse(minsCtrl.text.trim());
+                                      if (v != null && v > 0 && v <= 10080) {
+                                        Navigator.pop(dCtx, v);
+                                      }
+                                    },
+                                    child: Text(l10n.save),
+                                  ),
+                                ],
+                              ),
+                            );
+                            minsCtrl.dispose();
+                            if (mins != null && ctx.mounted) {
+                              Navigator.pop(
+                                ctx,
+                                DateTime.now().add(Duration(minutes: mins)),
+                              );
+                            }
+                          },
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -466,7 +559,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                             final t = await showTimePicker(
                               context: ctx,
                               initialTime: TimeOfDay.fromDateTime(
-                                now.add(const Duration(minutes: 30)),
+                                now.add(const Duration(minutes: 5)),
                               ),
                             );
                             if (t == null || !ctx.mounted) return;
@@ -517,6 +610,10 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
       setState(() => _reminders = [..._reminders, created]);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.historyRemindScheduled(fmt))),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not schedule reminder')),
       );
     }
   }
@@ -579,6 +676,70 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
       number: widget.number,
       timestampMs: entry.timestamp ?? DateTime.now().millisecondsSinceEpoch,
       callLogId: entry.id,
+      text: result,
+    );
+    if (ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.historyNoteSaved)),
+      );
+      await _loadHistory();
+    }
+  }
+
+  Future<void> _editStandaloneNote(CallNoteEntry note) async {
+    final l10n = AppLocalizations.of(context);
+    final ctrl = TextEditingController(text: note.text);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.historyEditNote),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          maxLines: 4,
+          decoration: InputDecoration(
+            hintText: l10n.historyNoteHint,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, '__DELETE__'),
+            child: Text(
+              l10n.delete,
+              style: const TextStyle(color: Color(0xFFFF453A)),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: Text(l10n.save),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (result == null || !mounted) return;
+
+    if (result == '__DELETE__' || result.isEmpty) {
+      await CallNotesService.delete(note.key);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.historyNoteDeleted)),
+        );
+        await _loadHistory();
+      }
+      return;
+    }
+
+    final callLogId = note.key.startsWith('id:') ? note.key.substring(3) : null;
+    final ok = await CallNotesService.save(
+      number: note.number,
+      timestampMs: note.timestampMs,
+      callLogId: callLogId,
       text: result,
     );
     if (ok && mounted) {
@@ -970,7 +1131,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                     strokeWidth: 1.5,
                   ),
                 )
-              : _entries.isEmpty
+              : _entries.isEmpty && _unmatchedNotes.isEmpty
               ? Center(
                   child: Text(
                     l10n.noCallHistoryFound,
@@ -1005,6 +1166,87 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
       children: [
         _buildQuickActionsRow(l10n, cs),
         _buildSummaryCard(l10n, cs),
+        if (_unmatchedNotes.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'SAVED NOTES',
+                  style: context.dialerTextStyle(
+                    DialerFontRole.sectionHeader,
+                    TextStyle(
+                      color: cs.onSurfaceVariant,
+                      fontSize: 12,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                for (final note in _unmatchedNotes)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Material(
+                      color: cs.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => _editStandaloneNote(note),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.edit_note_rounded,
+                                size: 18,
+                                color: cs.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      note.text,
+                                      style: context.dialerTextStyle(
+                                        DialerFontRole.primary,
+                                        TextStyle(
+                                          color: cs.onSurface,
+                                          fontSize: 13.5,
+                                        ),
+                                      ),
+                                    ),
+                                    if (note.timestampMs > 0)
+                                      Text(
+                                        DateFormat.yMMMd(locale).add_jm().format(
+                                          DateTime.fromMillisecondsSinceEpoch(
+                                            note.timestampMs,
+                                          ),
+                                        ),
+                                        style: context.dialerTextStyle(
+                                          DialerFontRole.secondary,
+                                          TextStyle(
+                                            color: cs.onSurfaceVariant,
+                                            fontSize: 11.5,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         if (!_loading && !_hasAudioPermission)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),

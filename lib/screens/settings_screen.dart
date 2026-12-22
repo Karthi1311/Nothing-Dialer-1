@@ -38,6 +38,8 @@ import 'call_display_settings_sheet.dart';
 import 'incoming_ui_settings_sheet.dart';
 import 'contact_photo_settings_sheet.dart';
 import 'call_recording_settings_sheet.dart';
+import 'call_notes_screen.dart';
+import 'call_reminders_screen.dart';
 import 'saved_recordings_screen.dart';
 import '../services/recording_library_service.dart';
 
@@ -2155,9 +2157,21 @@ class _SettingsScreenState extends State<SettingsScreen>
       l10n.deletedLogRecordingsSubtitle,
       l10n.calling,
     ]);
+    final showCallNotes = _showSettingsItem(l10n.callListsSection, [
+      'Call notes',
+      'Notes saved during calls and in Call History',
+      l10n.calling,
+    ]);
+    final showReminders = _showSettingsItem(l10n.callListsSection, [
+      'Reminders',
+      'Upcoming callback reminders',
+      l10n.calling,
+    ]);
     final showCallLists =
         showFavourites ||
         showBlocked ||
+        showCallNotes ||
+        showReminders ||
         showSavedRecordings ||
         showDeletedLogRecordings;
 
@@ -2713,6 +2727,36 @@ class _SettingsScreenState extends State<SettingsScreen>
                                     MaterialPageRoute(
                                       builder: (_) =>
                                           const BlockedNumbersScreen(),
+                                    ),
+                                  );
+                                },
+                              ),
+                            if (showCallNotes)
+                              _SettingsTile(
+                                icon: Icons.edit_note_rounded,
+                                title: 'Call notes',
+                                subtitle:
+                                    'View notes saved during calls & history',
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const CallNotesScreen(),
+                                    ),
+                                  );
+                                },
+                              ),
+                            if (showReminders)
+                              _SettingsTile(
+                                icon: Icons.alarm_outlined,
+                                title: 'Reminders',
+                                subtitle: 'View or cancel callback reminders',
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const CallRemindersScreen(),
                                     ),
                                   );
                                 },

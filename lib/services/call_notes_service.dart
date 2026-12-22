@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class CallNoteEntry {
@@ -29,6 +30,20 @@ class CallNoteEntry {
 class CallNotesService {
   static const _channel = MethodChannel('nothing_dialer/control');
 
+  static Future<List<CallNoteEntry>> getAll() async {
+    try {
+      final raw = await _channel.invokeListMethod<dynamic>('getAllCallNotes');
+      if (raw == null) return const [];
+      return [
+        for (final item in raw)
+          if (item is Map) CallNoteEntry.fromMap(item),
+      ];
+    } catch (e) {
+      debugPrint('CallNotesService.getAll failed: $e');
+      return const [];
+    }
+  }
+
   static Future<List<CallNoteEntry>> getForNumber(String number) async {
     try {
       final raw = await _channel.invokeListMethod<dynamic>(
@@ -40,7 +55,8 @@ class CallNotesService {
         for (final item in raw)
           if (item is Map) CallNoteEntry.fromMap(item),
       ];
-    } catch (_) {
+    } catch (e) {
+      debugPrint('CallNotesService.getForNumber failed: $e');
       return const [];
     }
   }
@@ -59,7 +75,8 @@ class CallNotesService {
         'text': text,
       });
       return ok == true;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('CallNotesService.save failed: $e');
       return false;
     }
   }
@@ -70,7 +87,8 @@ class CallNotesService {
         'key': key,
       });
       return ok == true;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('CallNotesService.delete failed: $e');
       return false;
     }
   }

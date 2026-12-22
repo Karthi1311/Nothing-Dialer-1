@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class CallReminderItem {
@@ -56,6 +57,20 @@ class CallReminderService {
     } catch (_) {}
   }
 
+  static Future<List<CallReminderItem>> listAll() async {
+    try {
+      final raw = await _channel.invokeListMethod<dynamic>('getAllCallReminders');
+      if (raw == null) return const [];
+      return [
+        for (final item in raw)
+          if (item is Map) CallReminderItem.fromMap(item),
+      ];
+    } catch (e) {
+      debugPrint('CallReminderService.listAll failed: $e');
+      return const [];
+    }
+  }
+
   static Future<List<CallReminderItem>> listForNumber(String number) async {
     try {
       final raw = await _channel.invokeListMethod<dynamic>(
@@ -67,7 +82,8 @@ class CallReminderService {
         for (final item in raw)
           if (item is Map) CallReminderItem.fromMap(item),
       ];
-    } catch (_) {
+    } catch (e) {
+      debugPrint('CallReminderService.listForNumber failed: $e');
       return const [];
     }
   }
