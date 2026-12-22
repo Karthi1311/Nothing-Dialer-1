@@ -408,7 +408,7 @@ class _RecentsScreenState extends State<RecentsScreen>
     final args = _recentsComputeArgs(serialized);
     RecentsProcessOutput output;
     try {
-      output = await compute(recentsComputeMain, args);
+      output = await compute(recentsComputeIsolate, args);
     } catch (e, st) {
       debugPrint(
         'RecentsScreen: compute failed, rebuilding on UI isolate: $e\n$st',
@@ -1023,12 +1023,7 @@ class _RecentsScreenState extends State<RecentsScreen>
 
   Future<void> _call(String number) async {
     HapticFeedback.mediumImpact();
-    final matched = findContactByPhone(number);
-    final simIndex = await showSimPicker(
-      context,
-      number: number,
-      contactId: matched?.id,
-    );
+    final simIndex = await showSimPicker(context);
     if (simIndex == null || !mounted) return;
     final l10n = AppLocalizations.of(context);
 
@@ -1461,7 +1456,6 @@ class _RecentsScreenState extends State<RecentsScreen>
         builder: (_) => CallHistoryScreen(
           number: number,
           contactName: effectiveName,
-          contactId: matched?.id,
           initialSelectionMode: initialSelectionMode,
         ),
       ),
@@ -2284,12 +2278,7 @@ class _CallTileState extends State<_CallTile>
                               final snackBg = Theme.of(
                                 context,
                               ).colorScheme.surfaceContainerHighest;
-                              final matched = findContactByPhone(group.number);
-                              final simIndex = await showSimPicker(
-                                context,
-                                number: group.number,
-                                contactId: matched?.id,
-                              );
+                              final simIndex = await showSimPicker(context);
                               if (simIndex == null || !mounted) return;
                               const channel = MethodChannel(
                                 'nothing_dialer/control',

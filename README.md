@@ -47,8 +47,8 @@ A full replacement dialer built for **Nothing Phone (1)**. It combines a clean, 
 - **SIM badges:** Optional per-SIM icon color and outline/fill style on history rows (Settings → **SIM icon colors**); follows light/dark theme colors.
 - **Per-entry actions:** Long-press menu for copy number, edit before call, add/remove favourites, block/unblock, and delete from call log.
 - **Refresh after calls:** Recents updates when a call ends and when returning to the app.
-- **Missed-call handling:** Native layer can surface missed-call notifications; opening Recents can clear missed-call notification state.
-- **Call history detail & inline recording playback:** Drill into a number’s full history from grouped entries with call summary stats, All/Incoming/Outgoing/Missed filters, start–end time ranges, call outcomes (`Not answered`, `Missed`, `Rejected`, duration), SIM badges, and tap-to-expand inline audio playback for recorded calls (scrubbable timeline, speaker/earpiece routing, share, and delete).
+- **Missed-call & voicemail handling:** Native layer surfaces missed-call notifications and **Sent to voicemail** alerts for contacts routed straight to voicemail (`BLOCK_REASON_DIRECT_TO_VOICEMAIL`), with **Call back** and **Message** actions; spam/regular blocked numbers remain silent, and opening Recents clears unread missed/voicemail states.
+- **Call history detail & inline recording playback:** Drill into a number’s full history from grouped entries with call summary stats, All/Incoming/Outgoing/Missed filters, start–end time ranges, call outcomes (`Not answered`, `Missed`, `Rejected`, duration), SIM badges, **per-contact default SIM** selector, **call notes**, **callback reminders** (`30 min`, `1 hr`, `Tonight`, `Custom`), and tap-to-expand inline audio playback for recorded calls (scrubbable timeline, speaker/earpiece routing, share, and delete).
 - **Saved recordings menu (Settings → Call lists → Saved recordings):** Dedicated searchable library showing all app-private and legacy (`Recordings/Nothing Dialer`) recordings in one place.
 
 ### Contacts
@@ -98,6 +98,7 @@ Three styles are available under **Settings → Answer method** on the native in
 
 #### During an active call
 
+- **In-call quick note:** Modern **Add quick note…** pill sits directly above the controls grid with a circular pencil badge, muted placeholder, `›` cue, and red `#D71921` saved indicator dot. Tapping opens the **`CALL NOTE`** bottom sheet (dot-matrix handle, `NDot55Caps` header + caller/duration subtitle, `×` close button, `0 / 240` composer, 1-tap quick-insert chips, optional `Clear`, and `Save note`).
 - **Controls grid:** Mute, in-call DTMF keypad (sub-labels on keys), speaker/audio route, **Hold / Unhold**, **Add call / Swap / Merge** (contextual action), and **More** (record call, manage conference, change SIM).
 - **Audio routes:** Earpiece, speaker, and Bluetooth when available (picker or cycle from the notification).
 - **Conference & multi-call management:** Handle call waiting (End & answer, Hold & answer), swap between active/held calls, merge into a conference, view conference participants, and **Split** individual participants.
@@ -208,7 +209,7 @@ Three styles are available under **Settings → Answer method** on the native in
 - `lib/services/`: Theming, blocking, favourites, recents/contacts compute isolates, contact photo caching, USSD detection, locale, fonts, voice search.
 - `lib/widgets/`: Shared avatars, inline call recording player (`InlineCallPlayer`), ongoing call banner, SIM badges, font scopes.
 - `lib/l10n/`: ARB templates and generated `app_localizations.dart`.
-- `android/app/src/main/kotlin/...`: Telecom, in-call, video & conference UI (`InCallActivity.kt`, `CallVideoController.kt`), call recording (`CallRecorder.kt`, `ShizukuCallRecorderService.kt`, `adb/AdbRecorderBridge.kt`, `adb/AdbRecorderDaemon.kt`, `AutoRecordRuleEvaluator.kt`), native audio playback (`NativeAudioPlayer.kt`), USSD/MMI (`UssdHelper.kt`), torch, launcher icons, voice search.
+- `android/app/src/main/kotlin/...`: Telecom, in-call, video & conference UI (`InCallActivity.kt`, `CallVideoController.kt`), call notes & reminders (`CallNotesStore.kt`, `CallReminderStore.kt`, `CallReminderReceiver.kt`), missed & direct-to-voicemail notifications (`MissedCallReceiver.kt`, `MissedCallNotifier.kt`), call recording (`CallRecorder.kt`, `ShizukuCallRecorderService.kt`, `adb/AdbRecorderBridge.kt`, `adb/AdbRecorderDaemon.kt`, `AutoRecordRuleEvaluator.kt`), native audio playback (`NativeAudioPlayer.kt`), USSD/MMI (`UssdHelper.kt`), torch, launcher icons, voice search.
 - `tool/`: Locale ARB generation, Android in-call strings, and l10n check scripts.
 - `scripts/regenerate_l10n.sh`: One-shot l10n + Android string regeneration.
 - `scripts/regenerate_icons.sh`: Regenerate launcher icon variants.
@@ -368,6 +369,6 @@ We welcome bug reports, translations, and pull requests. See **[CONTRIBUTING.md]
 
 ## License and attribution
 
-Created by **rkvishwa** ([github.com/rkvishwa/Nothing-Dialer-1](https://github.com/rkvishwa/Nothing-Dialer-1)). Additional features and contributions (call recording, built-in Wireless Debugging notification pairing, saved & deleted-log audio library, selected call-log deletion, conference controls, ViLTE video calling with camera swap & PiP) by **Bala** ([github.com/Karthi1311/Nothing-Dialer-1](https://github.com/Karthi1311/Nothing-Dialer-1)).
+Created by **rkvishwa** ([github.com/rkvishwa/Nothing-Dialer-1](https://github.com/rkvishwa/Nothing-Dialer-1)). Additional features and contributions (call recording, built-in Wireless Debugging notification pairing, saved & deleted-log audio library, selected call-log deletion, conference controls, ViLTE video calling with camera swap & PiP, in-call quick note, call notes & callback reminders, per-contact default SIM, and direct-to-voicemail notifications) by **Bala** ([github.com/Karthi1311/Nothing-Dialer-1](https://github.com/Karthi1311/Nothing-Dialer-1)).
 
 Font files under `assets/fonts/` include their own license/readme where applicable. Nothing Dialer is not an official Nothing product; Glyph integration uses community SDK interfaces compatible with Nothing Phone (1).

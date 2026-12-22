@@ -10,13 +10,11 @@ import 'floating_dialpad.dart';
 import '../services/blocking_manager.dart';
 import '../services/contact_sync_listener.dart';
 import '../services/favourites_manager.dart';
-import '../services/glass_ui_prefs.dart';
 import '../main.dart' as main_app;
 import 'package:nothing_dialer/l10n/app_localizations.dart';
 import '../extensions/dialer_text_style.dart';
 import '../services/app_font_config.dart';
 import '../widgets/dialer_font_scope.dart';
-import '../widgets/glass_surface.dart';
 import '../widgets/settings_picker_sheet.dart';
 import '../widgets/ongoing_call_banner.dart';
 
@@ -371,60 +369,45 @@ class _DialerShellState extends State<DialerShell>
           }
           SystemNavigator.pop();
         },
-        child: ValueListenableBuilder<GlassThemeMode>(
-          valueListenable: GlassUiPrefs.modeNotifier,
-          builder: (context, glassMode, _) {
-            final isGlass = glassMode != GlassThemeMode.off;
-            return Scaffold(
-              backgroundColor: isGlass
-                  ? Colors.transparent
-                  : Theme.of(context).scaffoldBackgroundColor,
-              extendBody: true,
-              extendBodyBehindAppBar: isGlass,
-              appBar: _buildAppBar(isGlass: isGlass),
-              body: GlassyBackdropStage(
-                child: SafeArea(
-                  top: isGlass,
-                  bottom: false,
-                  child: Column(
-                    children: [
-                      const OngoingCallBanner(),
-                      Expanded(
-                        child: PageView(
-                          controller: _pageController,
-                          onPageChanged: (index) {
-                            FocusManager.instance.primaryFocus?.unfocus();
-                            setState(() => _currentIndex = index);
-                            _maybeClearMissedNotifications(index);
-                          },
-                          children: const [RecentsScreen(), ContactsScreen()],
-                        ),
-                      ),
-                    ],
-                  ),
+        child: Scaffold(
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          extendBody: true,
+          appBar: _buildAppBar(),
+          body: Column(
+            children: [
+              const OngoingCallBanner(),
+              Expanded(
+                child: PageView(
+                  controller: _pageController,
+                  onPageChanged: (index) {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    setState(() => _currentIndex = index);
+                    _maybeClearMissedNotifications(index);
+                  },
+                  children: const [RecentsScreen(), ContactsScreen()],
                 ),
               ),
-              bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
-                  ? null
-                  : _buildFloatingBottomBar(),
-            );
-          },
+            ],
+          ),
+          bottomNavigationBar: _buildBottomNav(),
+          floatingActionButtonLocation:
+              FloatingActionButtonLocation.centerDocked,
+          floatingActionButton: MediaQuery.viewInsetsOf(context).bottom > 0
+              ? const SizedBox.shrink()
+              : _buildFAB(),
         ),
       ),
     );
   }
 
-  AppBar _buildAppBar({bool isGlass = false}) {
+  AppBar _buildAppBar() {
     final l10n = AppLocalizations.of(context);
     final titles = [l10n.recents, l10n.contacts];
     final titleSurface = _currentIndex == 0
         ? DialerFontSurface.recents
         : DialerFontSurface.contacts;
     return AppBar(
-      backgroundColor: isGlass
-          ? Colors.transparent
-          : Theme.of(context).scaffoldBackgroundColor,
-      surfaceTintColor: Colors.transparent,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       elevation: 0,
       title: Text(
         titles[_currentIndex],
@@ -497,84 +480,68 @@ class _DialerShellState extends State<DialerShell>
     );
   }
 
-  Widget _buildFloatingBottomBar() {
-    final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cs = Theme.of(context).colorScheme;
-    final activePillColor = isDark
-        ? const Color.fromRGBO(245, 245, 247, 0.12)
-        : const Color.fromRGBO(255, 255, 255, 0.86);
-    final activePillBorder = isDark
-        ? const Color.fromRGBO(255, 255, 255, 0.24)
-        : const Color.fromRGBO(255, 255, 255, 0.92);
-    final fabIconColor = cs.onSurface;
+  Widget _buildFAB() {
+    final scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTapDown: (_) => _fabCtrl?.forward(),
+      onTapUp: (_) {
+        _fabCtrl?.reverse();
+        _openDialpad();
+      },
+      onTapCancel: () => _fabCtrl?.reverse(),
+      child: ScaleTransition(
+        scale: _fabScale,
+        child: Material(
+          color: scheme.primary,
+          shape: CircleBorder(
+            side: BorderSide(
+              color: scheme.onPrimary.withValues(alpha: 0.2),
+              width: 1.5,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          elevation: 0,
+          surfaceTintColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          child: SizedBox(
+            width: 64,
+            height: 64,
+            child: Icon(
+              Icons.dialpad_rounded,
+              color: scheme.onPrimary,
+              size: 26,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+  Widget _buildBottomNav() {
+    final l10n = AppLocalizations.of(context);
+    return BottomAppBar(
+      color: Theme.of(context).colorScheme.surface,
+      shape: const CircularNotchedRectangle(),
+      notchMargin: 10,
+      child: SizedBox(
+        height: 60,
         child: Row(
           children: [
             Expanded(
-              child: GlassSurface(
-                preset: GlassPreset.standard,
-                borderRadius: BorderRadius.circular(32),
-                padding: const EdgeInsets.all(5),
-                child: SizedBox(
-                  height: 50,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _NavItem(
-                          icon: Icons.history_rounded,
-                          label: l10n.recents,
-                          selected: _currentIndex == 0,
-                          activeFill: activePillColor,
-                          activeBorder: activePillBorder,
-                          onTap: () => _onTabTapped(0),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: _NavItem(
-                          icon: Icons.contacts_outlined,
-                          label: l10n.contacts,
-                          selected: _currentIndex == 1,
-                          activeFill: activePillColor,
-                          activeBorder: activePillBorder,
-                          onTap: () => _onTabTapped(1),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              child: _NavItem(
+                icon: Icons.history,
+                label: l10n.recents,
+                selected: _currentIndex == 0,
+                onTap: () => _onTabTapped(0),
               ),
             ),
-            const SizedBox(width: 12),
-            GestureDetector(
-              onTapDown: (_) => _fabCtrl?.forward(),
-              onTapUp: (_) {
-                _fabCtrl?.reverse();
-                _openDialpad();
-              },
-              onTapCancel: () => _fabCtrl?.reverse(),
-              child: ScaleTransition(
-                scale: _fabScale,
-                child: GlassSurface(
-                  preset: GlassPreset.prominent,
-                  borderRadius: BorderRadius.circular(30),
-                  borderWidth: 1.1,
-                  child: SizedBox(
-                    width: 60,
-                    height: 60,
-                    child: Icon(
-                      Icons.dialpad_rounded,
-                      color: fabIconColor,
-                      size: 26,
-                    ),
-                  ),
-                ),
+            const SizedBox(width: 64), // space for FAB
+            Expanded(
+              child: _NavItem(
+                icon: Icons.contacts_outlined,
+                label: l10n.contacts,
+                selected: _currentIndex == 1,
+                onTap: () => _onTabTapped(1),
               ),
             ),
           ],
@@ -677,73 +644,49 @@ class _NavItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool selected;
-  final Color activeFill;
-  final Color activeBorder;
   final VoidCallback onTap;
 
   const _NavItem({
     required this.icon,
     required this.label,
     required this.selected,
-    required this.activeFill,
-    required this.activeBorder,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final fg = selected
-        ? cs.onSurface
-        : cs.onSurfaceVariant.withValues(alpha: 0.72);
-    return SizedBox.expand(
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(28),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(28),
-          child: Container(
-            decoration: selected
-                ? BoxDecoration(
-                    color: activeFill,
-                    borderRadius: BorderRadius.circular(28),
-                    border: Border.all(color: activeBorder, width: 1),
-                  )
-                : null,
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(icon, size: 20, color: fg),
-                    const SizedBox(width: 7),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.dialerTextStyle(
-                          DialerFontRole.button,
-                          TextStyle(
-                            fontSize: 13.5,
-                            color: fg,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w400,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            icon,
+            size: 22,
+            color: selected
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(
+                    context,
+                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: context.dialerTextStyle(
+              DialerFontRole.button,
+              TextStyle(
+                fontSize: 11,
+                color: selected
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(
+                        context,
+                      ).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

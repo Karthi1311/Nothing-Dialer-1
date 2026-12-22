@@ -17,7 +17,6 @@ import '../services/native_call_log.dart';
 import '../services/recording_library_service.dart';
 import '../services/sim_icon_colors.dart';
 import '../widgets/dialer_font_scope.dart';
-import '../widgets/glass_surface.dart';
 import '../widgets/inline_call_player.dart';
 import '../widgets/sim_badge.dart';
 import 'sim_picker_sheet.dart';
@@ -291,9 +290,12 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: GlassSurface(
-            borderRadius: BorderRadius.circular(24),
+          child: Container(
             padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: Theme.of(ctx).colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(24),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -397,9 +399,12 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: GlassSurface(
-              borderRadius: BorderRadius.circular(26),
+            child: Container(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+              decoration: BoxDecoration(
+                color: Theme.of(ctx).colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(26),
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,

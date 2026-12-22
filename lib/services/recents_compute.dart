@@ -2,6 +2,7 @@
 // ignore_for_file: avoid_dynamic_calls
 
 import 'package:call_log/call_log.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 
 /// Labels for relative/date strings used in the recents isolate.
@@ -55,9 +56,24 @@ class RecentsComputeArgs {
   });
 }
 
-/// Top-level entry for [compute].
+/// Top-level entry for [compute] (sync helper kept for unit tests).
 RecentsProcessOutput recentsComputeMain(RecentsComputeArgs args) =>
     _buildRecentsData(args);
+
+/// Background isolate entry that initializes `intl` locale symbols once per
+/// isolate so formatting never throws and falls back onto the UI thread.
+Future<RecentsProcessOutput> recentsComputeIsolate(
+  RecentsComputeArgs args,
+) async {
+  try {
+    await initializeDateFormatting(args.timeLabels.localeName);
+  } catch (_) {
+    try {
+      await initializeDateFormatting('en');
+    } catch (_) {}
+  }
+  return _buildRecentsData(args);
+}
 
 /// Serialize a call log row for [compute] / caching (UI isolate).
 Map<String, dynamic> serializeCallLogEntry(CallLogEntry e) =>

@@ -80,6 +80,8 @@
     <string name="in_call_end">End</string>
     <string name="missed_call_single">Missed call</string>
     <string name="missed_call_count">%1$d missed calls</string>
+    <string name="voicemail_call_single">Sent to voicemail</string>
+    <string name="voicemail_call_count">%1$d sent to voicemail</string>
     <string name="missed_call_back">Call back</string>
     <string name="native_grant_phone_permission_callback">Grant phone permission to call back</string>
     <string name="native_cannot_place_call">Cannot place call</string>
@@ -130,6 +132,13 @@
     <string name="in_call_note_placeholder">Add quick note…</string>
     <string name="in_call_note_dialog_title">Call note</string>
     <string name="in_call_note_hint">Write a quick note for this call</string>
-    <string name="in_call_note_save">Save</string>
+    <string name="in_call_note_save">Save note</string>
     <string name="in_call_note_saved">Note saved</string>
+    <string name="in_call_note_clear">Clear</string>
+    <string name="in_call_note_close_cd">Close call note</string>
+    <string name="in_call_note_chip_callback">Call back</string>
+    <string name="in_call_note_chip_followup">Follow up</string>
+    <string name="in_call_note_chip_order">Order #</string>
+    <string name="in_call_note_chip_email">Email me</string>
+    <string name="in_call_note_chip_meeting">Meeting</string>
 </resources>

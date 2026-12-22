@@ -4,6 +4,18 @@
 
 ---
 
+## v1.5.7+14 (main / GitHub — Unreleased)
+
+### Highlights
+
+- **In-Call Quick Note (modern style):** Added an **Add quick note…** pill above the classic in-call controls grid (circular pencil badge, `›` hint, red `#D71921` saved indicator dot) that opens a modern **`CALL NOTE`** bottom sheet with a dot-matrix handle, `NDot55Caps` header + caller/duration subtitle, `×` close button, `0 / 240` composer, 1-tap quick-insert chips (`Call back`, `Follow up`, `Order #`, `Email me`, `Meeting`), optional red `Clear`, and full-width `Save note` pill.
+- **Call notes, callback reminders & per-contact default SIM:** Stored per call/contact with quick scheduling (`30 min`, `1 hr`, `Tonight`, `Custom`) and SIM preference overrides in Call History and Contact Detail.
+- **Direct-to-voicemail notification fix:** Fixed silent drops when **Route to voicemail** is enabled on a contact — `MissedCallReceiver` now detects unread `BLOCKED_TYPE` rows with `BLOCK_REASON_DIRECT_TO_VOICEMAIL` (`mCallBlockReason = 2`) and posts **"Sent to voicemail"** (or count) notifications with **Call back** and **Message** actions while keeping normal spam/blocked numbers silent, and clears them as read when opening Recents.
+- **UI cleanup:** Removed the experimental glass theme and restored the pre-glass solid UI and classic `In-Call` controls grid while keeping the modern in-call Quick Note option.
+- **Recents isolate fix:** `recentsComputeIsolate` initializes `intl` locale symbols inside the background isolate to avoid falling back onto the UI thread.
+
+---
+
 ## v1.5.6 (build 12)
 
 Current release in `pubspec.yaml`.
