@@ -21,6 +21,16 @@ A full replacement dialer built for **Nothing Phone (1)**. It combines a clean, 
 ## Screenshots
 
 <p align="center">
+  <img src="assets/screenshots/concept_d_recents.png" width="30%" alt="Recents (Concept D)" />
+  <img src="assets/screenshots/concept_d_contacts.png" width="30%" alt="Contacts (Concept D)" />
+  <img src="assets/screenshots/concept_d_contact_detail.png" width="30%" alt="View Contact (Concept D)" />
+</p>
+
+<p align="center">
+  <em>Concept D UI design previews (phone numbers masked for privacy).</em>
+</p>
+
+<p align="center">
   <img src="assets/screenshots/settings.jpg" width="30%" alt="Settings" />
   <img src="assets/screenshots/style.jpg" width="30%" alt="Theme and style" />
   <img src="assets/screenshots/speed.jpg" width="30%" alt="Glyph speed settings" />
@@ -33,7 +43,7 @@ A full replacement dialer built for **Nothing Phone (1)**. It combines a clean, 
 ### Core dialer and navigation
 
 - **Default dialer role:** Register as the system phone app so the OS routes calls, in-call UI, and telecom integration through Nothing Dialer.
-- **Main shell:** Bottom navigation between **Recents** and **Contacts**, with a center FAB that opens the advanced dialpad. **Settings** is a third tab.
+- **Main shell (Concept D UI):** Solid AMOLED dark (and crisp light) theme with matte `#141414` cards, `1px #262626` borders, `NDot` headers, Nothing Red `#D71921` accents, zero glass/blur, and a docked matte pill bottom nav (**Recents** | **Contacts**) paired with a detached circular `#D71921` dialpad FAB. **Settings** opens from the top bar.
 - **Ongoing call banner:** While a call is active, a green banner on Recents/Contacts shows the caller and taps through to the native in-call screen.
 - **Recents shortcuts:** Toggle showing the favourites strip from the Recents app bar. System back clears search first, then moves from Contacts to Recents before exiting.
 - **Onboarding:** Guided screen to request the default dialer role when it is not granted yet.
@@ -41,23 +51,24 @@ A full replacement dialer built for **Nothing Phone (1)**. It combines a clean, 
 
 ### Recents and call history
 
-- **Grouped history:** Calls grouped by number and type, similar to Google Phone.
-- **Filters:** All, missed only (includes rejected calls), contacts only, or non-contacts only (from the Recents app bar).
+- **Grouped history (Concept D timeline):** Calls grouped by number and type along a vertical timeline rail with colored status dots (green incoming, red missed, grey outgoing), inline filter pills (**All**, **Missed**, **Notes**, **Reminders**), swipe-right-to-call, and expandable matte action cards (**Call**, **SMS**, **Note**, **Remind**, plus **History** & **View contact**).
+- **Ring duration & time format:** Captures local ring duration (`Rang Xs`) for unanswered incoming and outgoing calls (`CallRingDurationStore.kt`, `MODE_PRIVATE`, capped at 500 entries) and supports **System default**, **12-hour (AM/PM)**, or **24-hour** clock display under **Settings → General → Time format**.
+- **Filters:** All, missed only (includes rejected calls), contacts only, or non-contacts only (from the Recents app bar), plus inline Notes and Reminders chips.
 - **Frequently contacted:** Optional section at the top of Recents, with configurable count (0 to 20) and time period in Settings.
 - **SIM badges:** Optional per-SIM icon color and outline/fill style on history rows (Settings → **SIM icon colors**); follows light/dark theme colors.
 - **Per-entry actions:** Long-press menu for copy number, edit before call, add/remove favourites, block/unblock, and delete from call log.
 - **Refresh after calls:** Recents updates when a call ends and when returning to the app.
-- **Missed-call & voicemail handling:** Native layer surfaces missed-call notifications and **Sent to voicemail** alerts for contacts routed straight to voicemail (`BLOCK_REASON_DIRECT_TO_VOICEMAIL`), with **Call back** and **Message** actions; spam/regular blocked numbers remain silent, and opening Recents clears unread missed/voicemail states.
+- **Missed-call & voicemail handling:** Native layer maps direct-to-voicemail calls (`BLOCK_REASON_DIRECT_TO_VOICEMAIL`) to missed entries in Recents, deduplicates chained carrier/IMS retry bursts within 20 seconds per caller and SIM, surfaces missed-call notifications and **Sent to voicemail** alerts with **Call back** and **Message** actions while keeping spam/regular blocked numbers silent, and clears unread states on opening Recents.
 - **Call history detail & inline recording playback:** Drill into a number’s full history from grouped entries with call summary stats, All/Incoming/Outgoing/Missed filters, start–end time ranges, call outcomes (`Not answered`, `Missed`, `Rejected`, duration), SIM badges, **per-contact default SIM** selector, **call notes**, **callback reminders** (`2 min`, `5 min`, `15 min`, `30 min`, `1 hr`, `Tonight`, `Custom mins`, `Custom` date/time), and tap-to-expand inline audio playback for recorded calls (scrubbable timeline, speaker/earpiece routing, share, and delete).
 - **Call notes & Reminders (Settings → Call lists):** Dedicated searchable **Call notes** screen showing all notes saved during calls or Call History (including unmatched/deleted-call notes), plus a **Reminders** screen showing every upcoming callback reminder with countdown, attached note, jump to Call History, and cancel.
 - **Saved recordings menu (Settings → Call lists → Saved recordings):** Dedicated searchable library showing all app-private and legacy (`Recordings/Nothing Dialer`) recordings in one place.
 
 ### Contacts
 
-- **Device address book:** Read and sync contacts via `flutter_contacts`.
-- **Search:** Text search across names and numbers.
+- **Device address book (Concept D directory):** Read and sync contacts via `flutter_contacts` with an editable **My Card** banner (`YOU` + safe vCard share), smart filter pills (**All**, **Favs**, **Notes**, **SIM 1**, **SIM 2**), horizontal **Speed Dial** dotted-ring strip (`1 VM` + favourites + `+`), grouped A–Z matte cards with inline **Call** and **SMS** buttons, and a right-edge **A–Z #** fast-scroll rail.
+- **Search:** Pill search bar across names and numbers.
 - **Voice search:** Microphone button on Recents and Contacts uses the Android speech recognizer through a native MethodChannel bridge.
-- **Contact detail:** Call, message (where supported), share vCard, favourite star, block/unblock, per-contact default SIM preference, and **per-contact ringtone** (default, **silent**, or custom tone via native `RingtoneHelper` and system picker).
+- **Contact detail (View Contact):** Dotted-ring hero avatar with default SIM chip, 4 action pills (**Call**, **SMS**, **Note**, **Remind**), grouped **Phone Numbers** card (copy, call, video, SMS), **Recent Calls** dotted timeline card (ring duration, notes, **View all call history**), and grouped **Contact Settings** card (default SIM, per-contact ringtone including **silent**, share vCard with safe filename sanitization, notes & reminders count, route-to-voicemail toggle, block/unblock, and delete).
 
 ### Favourites
 
@@ -115,7 +126,7 @@ Three styles are available under **Settings → Answer method** on the native in
   - **Record All Calls:** Automatically records every connected call.
   - **Record Unsaved Numbers:** Automatically records calls from numbers not saved in contacts.
   - **Record Selected Numbers:** Automatically records calls for picked contacts or manually entered phone numbers.
-- **Capture engine:** Supports built-in Android 11+ Wireless Debugging (`uid=2000`) `VOICE_CALL` audio capture with one-tap Settings redirect + Shizuku-style notification pairing (`RemoteInput`, automatic port detection via mDNS, auto-reconnect when paired — Wireless Debugging can be turned off once started), optional `Shizuku` compatibility, and standard microphone `AudioRecord` fallback. Audio is encoded as `.m4a` via `MediaCodec` + `MediaMuxer` and stored privately in app storage (`filesDir/recordings`), while also discovering legacy recordings in `Recordings/Nothing Dialer` / MediaStore when `READ_MEDIA_AUDIO` is granted.
+- **Capture engine:** Supports built-in Android 11+ Wireless Debugging (`uid=2000`) `VOICE_CALL` audio capture with one-tap Settings redirect + Shizuku-style notification pairing (`RemoteInput`, automatic port detection via mDNS, loopback-first connect without requiring an active Wi-Fi transport pre-gate, auto-reconnect when paired — Wireless Debugging can be turned off once started), optional `Shizuku` compatibility, and standard microphone `AudioRecord` fallback. Audio is encoded as `.m4a` via `MediaCodec` + `MediaMuxer` and stored privately in app storage (`filesDir/recordings`), while also discovering legacy recordings in `Recordings/Nothing Dialer` / MediaStore when `READ_MEDIA_AUDIO` is granted.
 - **Selected call-log deletion & Deleted log audio records:** Delete individual calls or selected entries in Call History while keeping any associated recordings archived under **Settings → Call lists → Deleted log audio records** until explicitly cleared.
 - **Shizuku setup card:** Shows live status in Call Recording settings with direct actions (`Allow`, `Open`, `Get`) and status refresh.
 
@@ -156,6 +167,7 @@ Three styles are available under **Settings → Answer method** on the native in
 
 - **Runtime permissions** for calls, call log, contacts, microphone recording, notifications, Bluetooth connect, and related dialer capabilities.
 - **Performance & responsiveness:** Off-UI-thread Kotlin `ioExecutor` and background rule/storage operations for recording scans and contact photos, single-pass recorded-number indexing (`getRecordedNumbers`), isolate-safe `intl` initialization and cached `DateFormat` instances in Recents grouping, lazy expanded call-tile drawers, cached contact search indexing, and debounced search.
+- **Security & privacy hardening:** `android:allowBackup="false"`, constant-time auth checks in `LocalAdbBridgeProvider`, sanitized vCard filenames (path-traversal guard) and CRLF stripping on **My Card** sharing, `Uri.fromParts` SMS intent URIs with length bounds, `MODE_PRIVATE` local stores with capped entry sizes/lengths (`CallNotesStore`, `CallReminderStore`, `CallRingDurationStore`), and raw phone numbers/contact names redacted from debug logs.
 - **ProGuard** rules (including Shizuku AIDL / `UserService` keep rules) and release signing hooks in Gradle (local `key.properties` for release builds).
 - Adaptive launcher icons and variant-specific icon regeneration script.
 

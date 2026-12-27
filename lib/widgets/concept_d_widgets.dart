@@ -185,13 +185,13 @@ class ConceptDActionPill extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 14, color: fg),
-                const SizedBox(width: 5),
+                Icon(icon, size: 13.5, color: fg),
+                const SizedBox(width: 3.5),
                 Flexible(
                   child: Text(
                     label,
@@ -200,7 +200,7 @@ class ConceptDActionPill extends StatelessWidget {
                     style: context.dialerTextStyle(
                       DialerFontRole.button,
                       TextStyle(
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: primary ? FontWeight.w600 : FontWeight.w500,
                         color: fg,
                       ),
