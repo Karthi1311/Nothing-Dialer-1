@@ -11,7 +11,7 @@ import '../services/blocking_manager.dart';
 import '../services/call_notes_service.dart';
 import '../services/call_reminder_service.dart';
 import '../services/call_ring_duration_service.dart';
-import '../services/recording_library_service.dart';
+import '../services/call_log_utils.dart';
 import '../services/contacts_cache.dart';
 import '../services/contacts_compute.dart';
 import '../services/contact_by_phone.dart';
@@ -1632,19 +1632,14 @@ class _RecentsScreenState extends State<RecentsScreen>
   }
 
   Future<void> _performRecentsEntriesDelete(List<CallLogEntry> entries) async {
-    final result = await RecordingLibraryService.deleteCallLogEntries(entries);
+    final deletedCount = await CallLogUtils.deleteCallLogEntries(entries);
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     final cs = Theme.of(context).colorScheme;
-    if (result.deletedCount > 0) {
-      if (result.archivedCount > 0) {
-        main_app.recordingsRefreshTickNotifier.value++;
-      }
+    if (deletedCount > 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            RecordingLibraryService.formatDeletedCallLogsMessage(l10n, result),
-          ),
+          content: Text(l10n.historyDeletedResult(deletedCount)),
           backgroundColor: cs.surfaceContainerHighest,
         ),
       );
@@ -2087,7 +2082,7 @@ class _CallTileState extends State<_CallTile>
     final outcome = callOutcomeDetailLabel(
       l10n,
       entry,
-      (sec) => RecordingLibraryService.formatDurationLabel(l10n, sec),
+      (sec) => CallLogUtils.formatDurationLabel(l10n, sec),
     );
     final ringLabel = CallRingDurationService.formatRingDuration(
       widget.ringDurationsByKey[CallRingDurationService.entryKey(entry)],

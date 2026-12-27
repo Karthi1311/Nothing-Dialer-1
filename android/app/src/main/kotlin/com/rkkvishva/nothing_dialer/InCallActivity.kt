@@ -85,7 +85,6 @@ class InCallActivity : Activity() {
         const val TAG = "InCallActivity"
         const val EXTRA_ANSWER_CALL = "com.rkkvishva.nothing_dialer.EXTRA_ANSWER_CALL"
         const val EXTRA_SHOW_IN_CALL_DIALPAD = "com.rkkvishva.nothing_dialer.EXTRA_SHOW_IN_CALL_DIALPAD"
-        private const val REQUEST_RECORD_AUDIO = 2001
         private const val REQUEST_CAMERA_PERMISSION = 2002
         // Static handler that survives activity destroy — used for SIM switch redial
         private val simSwitchHandler = Handler(Looper.getMainLooper())
@@ -278,7 +277,6 @@ class InCallActivity : Activity() {
     private var selectedSimLabel: String? = null
     private var isChangingSim = false
     private var boundCall: Call? = null
-    private var pendingRecordAfterPermission = false
     private var activeDialog: Dialog? = null
     private var lastBottomInset = 0
 
@@ -4396,57 +4394,6 @@ class InCallActivity : Activity() {
             }
         }
 
-        val isRec = CallRecorder.isRecording
-        val isArmed = !isCallActive && GlyphInCallService.instance?.isManualRecordArmed(boundCall) == true
-        val recLabel = when {
-            isRec -> getString(R.string.in_call_stop_recording)
-            isArmed -> getString(R.string.in_call_cancel_record_on_answer)
-            !isCallActive -> getString(R.string.in_call_record_when_answered)
-            else -> getString(R.string.in_call_record)
-        }
-        opt(recLabel) {
-            if (CallRecorder.isRecording) {
-                val svc = GlyphInCallService.instance
-                if (svc != null) {
-                    svc.stopActiveRecording(manual = true)
-                } else {
-                    CallRecorder.stopRecording(this@InCallActivity)
-                }
-            } else if (!isCallActive) {
-                if (isArmed) {
-                    GlyphInCallService.instance?.setManualRecordArmed(boundCall, false)
-                    Toast.makeText(
-                        this@InCallActivity,
-                        getString(R.string.in_call_recording_cancelled),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else if (!CallRecorder.canRecord(this@InCallActivity)) {
-                    pendingRecordAfterPermission = true
-                    ActivityCompat.requestPermissions(
-                        this@InCallActivity,
-                        arrayOf(Manifest.permission.RECORD_AUDIO),
-                        REQUEST_RECORD_AUDIO
-                    )
-                } else {
-                    GlyphInCallService.instance?.setManualRecordArmed(boundCall, true)
-                    Toast.makeText(
-                        this@InCallActivity,
-                        getString(R.string.in_call_recording_scheduled),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            } else if (!CallRecorder.canRecord(this@InCallActivity)) {
-                pendingRecordAfterPermission = true
-                ActivityCompat.requestPermissions(
-                    this@InCallActivity,
-                    arrayOf(Manifest.permission.RECORD_AUDIO),
-                    REQUEST_RECORD_AUDIO
-                )
-            } else {
-                startManualRecording()
-            }
-        }
-
         dialog.setContentView(sheet)
         dialog.window?.apply {
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -4461,29 +4408,6 @@ class InCallActivity : Activity() {
         }
     }
 
-    private fun startManualRecording() {
-        val call = boundCall
-        if (call == null || call.state != Call.STATE_ACTIVE) {
-            GlyphInCallService.instance?.setManualRecordArmed(call, true)
-            Toast.makeText(
-                this,
-                getString(R.string.in_call_recording_scheduled),
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
-        val number = call.details?.handle?.schemeSpecificPart ?: ""
-        val svc = GlyphInCallService.instance
-        val ok = if (svc != null) {
-            svc.startRecordingForCall(call, numberOverride = number)
-        } else {
-            CallRecorder.startRecording(this@InCallActivity, number)
-        }
-        if (!ok) {
-            Toast.makeText(this, getString(R.string.in_call_recording_failed), Toast.LENGTH_SHORT).show()
-        }
-    }
-
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -4491,20 +4415,6 @@ class InCallActivity : Activity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         when (requestCode) {
-            REQUEST_RECORD_AUDIO -> {
-                val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-                val shouldStart = pendingRecordAfterPermission
-                pendingRecordAfterPermission = false
-                if (granted && shouldStart && (boundCall ?: GlyphInCallService.currentCall) != null) {
-                    startManualRecording()
-                } else if (!granted && shouldStart) {
-                    Toast.makeText(
-                        this,
-                        getString(R.string.in_call_recording_mic_required),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
             REQUEST_CAMERA_PERMISSION -> {
                 val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
                 val pendingAns = pendingAnswerVideoAfterCameraPerm

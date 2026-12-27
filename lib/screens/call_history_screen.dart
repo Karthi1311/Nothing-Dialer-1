@@ -3,28 +3,26 @@ import 'package:flutter/services.dart';
 import 'package:call_log/call_log.dart';
 import 'package:nothing_dialer/l10n/app_localizations.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../extensions/dialer_text_style.dart';
 import '../main.dart' as main_app;
 import '../services/app_font_config.dart';
+import '../services/call_log_utils.dart';
 import '../services/call_notes_service.dart';
 import '../services/call_reminder_service.dart';
 import '../services/call_ring_duration_service.dart';
 import '../services/contact_sim_prefs.dart';
 import '../services/l10n_format.dart';
 import '../services/native_call_log.dart';
-import '../services/recording_library_service.dart';
 import '../services/sim_icon_colors.dart';
 import '../services/time_format_prefs.dart';
 import '../widgets/dialer_font_scope.dart';
-import '../widgets/inline_call_player.dart';
 import '../widgets/sim_badge.dart';
 import 'sim_picker_sheet.dart';
 
 /// Shows detailed call history for a single phone number, grouped by date,
-/// with summary stats, type filters, call time ranges, SIM badges, and
-/// expandable inline playback for calls that have a matching recording.
+/// with summary stats, type filters, call time ranges, SIM badges, ring
+/// durations, call notes, and callback reminders.
 class CallHistoryScreen extends StatefulWidget {
   final String number;
   final String? contactName;
@@ -50,17 +48,14 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
   static const _controlChannel = MethodChannel('nothing_dialer/control');
 
   List<CallLogEntry> _entries = [];
-  Map<String, CallRecordingItem> _matchedRecordings = {};
   Map<String, CallNoteEntry> _matchedNotes = {};
   Map<String, int> _ringDurations = {};
   List<CallNoteEntry> _unmatchedNotes = [];
   List<CallReminderItem> _reminders = [];
   List<Map<dynamic, dynamic>> _sims = [];
   ContactSimPref _simPref = ContactSimPref.system;
-  String? _expandedEntryKey;
   _HistoryFilter _filter = _HistoryFilter.all;
   bool _loading = true;
-  bool _hasAudioPermission = true;
   bool _selectionMode = false;
   bool _deleting = false;
   bool _modifiedCallLogs = false;
@@ -90,37 +85,6 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
   String _entryKey(CallLogEntry e) =>
       '${e.id ?? ""}_${e.timestamp ?? 0}_${e.callType?.name ?? ""}';
 
-  Map<String, CallRecordingItem> _matchRecordingsToEntries(
-    List<CallLogEntry> entries,
-    List<CallRecordingItem> recs,
-  ) {
-    final matched = <String, CallRecordingItem>{};
-    for (final rec in recs.where((r) => !r.isDeletedLog)) {
-      final recTs = rec.timestampMs;
-      if (recTs <= 0) continue;
-
-      CallLogEntry? bestEntry;
-      int bestDiff = 1 << 60;
-      for (final e in entries) {
-        final key = _entryKey(e);
-        if (matched.containsKey(key)) continue;
-        final start = e.timestamp ?? 0;
-        final end = start + ((e.duration ?? 0) * 1000);
-        if (recTs >= start - 10000 && recTs <= end + 180000) {
-          final diff = (recTs - start).abs();
-          if (diff < bestDiff) {
-            bestDiff = diff;
-            bestEntry = e;
-          }
-        }
-      }
-      if (bestEntry != null) {
-        matched[_entryKey(bestEntry)] = rec;
-      }
-    }
-    return matched;
-  }
-
   Future<void> _loadHistory({bool allowPermissionPrompt = false}) async {
     try {
       var status = await Permission.phone.status;
@@ -131,38 +95,16 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
       if (!status.isGranted) {
         setState(() {
           _entries = [];
-          _matchedRecordings = {};
           _loading = false;
         });
         return;
       }
 
-      var hasAudioPerm =
-          await RecordingLibraryService.hasAudioLibraryPermission();
-      if (!hasAudioPerm && allowPermissionPrompt) {
-        final prefs = await SharedPreferences.getInstance();
-        if (prefs.getBool('asked_audio_recordings_perm_v1') != true) {
-          await prefs.setBool('asked_audio_recordings_perm_v1', true);
-          hasAudioPerm =
-              await RecordingLibraryService.requestAudioLibraryPermission();
-          if (hasAudioPerm) {
-            main_app.recordingsRefreshTickNotifier.value++;
-          }
-        }
-      }
       final filtered =
           (await NativeCallLog.query(number: widget.number)).toList()
             ..sort((a, b) => (b.timestamp ?? 0).compareTo(a.timestamp ?? 0));
       if (!mounted) return;
 
-      List<CallRecordingItem> recs = const [];
-      try {
-        recs = await RecordingLibraryService.fetchRecordings(
-          number: widget.number,
-        );
-      } catch (_) {}
-
-      final matched = _matchRecordingsToEntries(filtered, recs);
       final notes = await CallNotesService.getForNumber(widget.number);
       final matchedNotes = _matchNotesToEntries(filtered, notes);
       final matchedKeys = matchedNotes.values.map((n) => n.key).toSet();
@@ -196,19 +138,13 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
         final validKeys = filtered.map(_entryKey).toSet();
         setState(() {
           _entries = filtered;
-          _matchedRecordings = matched;
           _matchedNotes = matchedNotes;
           _ringDurations = ringDurations;
           _unmatchedNotes = unmatchedNotes;
           _reminders = reminders;
           _simPref = simPref;
           _sims = sims;
-          _hasAudioPermission = hasAudioPerm;
           _selectedKeys.removeWhere((k) => !validKeys.contains(k));
-          if (_expandedEntryKey != null &&
-              !_matchedRecordings.containsKey(_expandedEntryKey)) {
-            _expandedEntryKey = null;
-          }
           _loading = false;
         });
       }
@@ -217,20 +153,9 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
       if (mounted) {
         setState(() {
           _entries = [];
-          _matchedRecordings = {};
           _loading = false;
         });
       }
-    }
-  }
-
-  Future<void> _requestAudioPermission() async {
-    final granted =
-        await RecordingLibraryService.requestAudioPermissionOrOpenSettings();
-    if (!mounted) return;
-    if (granted) {
-      main_app.recordingsRefreshTickNotifier.value++;
-      await _loadHistory();
     }
   }
 
@@ -860,10 +785,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
         .where((e) => _matchesFilter(e, _HistoryFilter.missed))
         .length;
 
-    final talkLabel = RecordingLibraryService.formatDurationLabel(
-      l10n,
-      totalSeconds,
-    );
+    final talkLabel = CallLogUtils.formatDurationLabel(l10n, totalSeconds);
 
     final chips = <(_HistoryFilter, String, int)>[
       (_HistoryFilter.all, l10n.filterAll, totalCalls),
@@ -924,7 +846,6 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                       onSelected: (_) {
                         setState(() {
                           _filter = filterValue;
-                          _expandedEntryKey = null;
                         });
                       },
                       visualDensity: VisualDensity.compact,
@@ -945,7 +866,6 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
   void _enterSelectionMode([String? initialKey]) {
     setState(() {
       _selectionMode = true;
-      _expandedEntryKey = null;
       if (initialKey != null) {
         _selectedKeys.add(initialKey);
       }
@@ -1009,27 +929,22 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
     if (confirmed != true || !mounted) return;
 
     setState(() => _deleting = true);
-    final result = await RecordingLibraryService.deleteCallLogEntries(toDelete);
+    final deletedCount = await CallLogUtils.deleteCallLogEntries(toDelete);
     if (!mounted) return;
 
     setState(() {
       _deleting = false;
       _selectionMode = false;
       _selectedKeys.clear();
-      if (result.deletedCount > 0) {
+      if (deletedCount > 0) {
         _modifiedCallLogs = true;
       }
     });
 
-    if (result.deletedCount > 0) {
-      if (result.archivedCount > 0) {
-        main_app.recordingsRefreshTickNotifier.value++;
-      }
+    if (deletedCount > 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            RecordingLibraryService.formatDeletedCallLogsMessage(l10n, result),
-          ),
+          content: Text(l10n.historyDeletedResult(deletedCount)),
           backgroundColor: cs.surfaceContainerHighest,
         ),
       );
@@ -1177,7 +1092,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
     final visible = _entries
         .where((e) => _matchesFilter(e, _filter))
         .toList();
-    final dateMap = RecordingLibraryService.groupByDateLabel<CallLogEntry>(
+    final dateMap = CallLogUtils.groupByDateLabel<CallLogEntry>(
       items: visible,
       timestampMsOf: (e) => e.timestamp ?? 0,
       l10n: l10n,
@@ -1283,24 +1198,6 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
               ],
             ),
           ),
-        if (!_loading && !_hasAudioPermission)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Material(
-              color: cs.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(14),
-              child: ListTile(
-                dense: true,
-                leading: Icon(Icons.folder_open_rounded, color: cs.primary),
-                title: Text(l10n.recordingsAudioPermissionTitle),
-                subtitle: Text(l10n.recordingsAudioPermissionSubtitle),
-                trailing: TextButton(
-                  onPressed: _requestAudioPermission,
-                  child: Text(l10n.recordingsAllowAccess),
-                ),
-              ),
-            ),
-          ),
         if (visible.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
@@ -1372,7 +1269,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
     final outcome = callOutcomeDetailLabel(
       l10n,
       entry,
-      (sec) => RecordingLibraryService.formatDurationLabel(l10n, sec),
+      (sec) => CallLogUtils.formatDurationLabel(l10n, sec),
     );
     final simName = entry.simDisplayName?.trim() ?? '';
     final isWifi = isWifiCallType(entry.callType);
@@ -1387,10 +1284,8 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
       if (isWifi) l10n.historyWifiCall,
     ];
 
-    final rec = _matchedRecordings[key];
     final note = _matchedNotes[key];
     final isSelected = _selectedKeys.contains(key);
-    final isExpanded = !_selectionMode && rec != null && _expandedEntryKey == key;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1407,13 +1302,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                     }
                   });
                 }
-              : (rec == null
-                    ? null
-                    : () {
-                        setState(() {
-                          _expandedEntryKey = isExpanded ? null : key;
-                        });
-                      }),
+              : null,
           child: Container(
             color: _selectionMode && isSelected
                 ? cs.primaryContainer.withValues(alpha: 0.25)
@@ -1520,21 +1409,6 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                     onPressed: () => _editNoteForEntry(entry),
                   ),
                 ],
-                if (!_selectionMode) ...[
-                  const SizedBox(width: 2),
-                  SizedBox(
-                    width: 22,
-                    child: rec != null
-                        ? Icon(
-                            isExpanded
-                                ? Icons.expand_less_rounded
-                                : Icons.expand_more_rounded,
-                            size: 20,
-                            color: cs.onSurfaceVariant,
-                          )
-                        : null,
-                  ),
-                ],
               ],
             ),
           ),
@@ -1567,28 +1441,6 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                   ),
                 ),
               ),
-            ),
-          ),
-        if (isExpanded)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: InlineCallPlayer(
-              key: ValueKey(rec.filePath),
-              recordingPath: rec.filePath,
-              onDelete: () async {
-                final deleted = await RecordingLibraryService.deleteRecording(
-                  rec.filePath,
-                );
-                if (!mounted) return;
-                if (deleted) {
-                  main_app.recordingsRefreshTickNotifier.value++;
-                  _loadHistory();
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.recordingsDeleteFailed)),
-                  );
-                }
-              },
             ),
           ),
       ],

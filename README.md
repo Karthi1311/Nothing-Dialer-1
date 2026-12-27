@@ -8,6 +8,8 @@
 
 **Google Play:** [Nothing Dialer 1](https://play.google.com/store/apps/details?id=com.rkkvishva.nothing_dialer)
 
+> **Play Store branch:** This branch excludes call recording, Shizuku, built-in Wireless Debugging ADB, `READ_MEDIA_AUDIO`, and `FOREGROUND_SERVICE_MICROPHONE` for Google Play policy compliance. All Concept D UI updates, call notes, callback reminders, ring duration, 12h/24h time format, voicemail dedupe, and security fixes are included. For call recording, use the `main` branch.
+
 A full replacement dialer built for **Nothing Phone (1)**. It combines a clean, Material 3 UI with call history, contacts, dual-SIM calling, and Nothing-specific **Glyph** and torch effects. You can set it as the system default phone app for end-to-end call handling and a native in-call screen.
 
 **Device support today:** Nothing Phone (1) is the only model we actively develop and test against. If you use another Nothing phone (Phone (2), Phone (2a), Phone (3), or later), the app may install and partially work, but Glyph layout, hardware detection, and call behavior are not guaranteed. **We welcome contributions** from owners of other Nothing devices to add and maintain support for those models. See [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -119,16 +121,9 @@ Three styles are available under **Settings → Answer method** on the native in
 - **Fonts on native UI:** System, **Ndot**, **Roboto Serif**, or **Noto** choices from **Font** settings apply to in-call labels via `DialerTypefaces` (bundled Ndot/Serif assets; Noto uses system fallback on native).
 - **SIM badges on in-call UI:** Per-SIM outline/fill style and colors from **SIM icon colors** match Recents badges (`SimIconColors`).
 
-### Call recording
+### Call recording (GitHub / `main` branch only)
 
-- **Modes (Settings → Call recording):**
-  - **Off:** Manual recording from the in-call **More** menu (can also be armed while ringing/dialing to start automatically on answer).
-  - **Record All Calls:** Automatically records every connected call.
-  - **Record Unsaved Numbers:** Automatically records calls from numbers not saved in contacts.
-  - **Record Selected Numbers:** Automatically records calls for picked contacts or manually entered phone numbers.
-- **Capture engine:** Supports built-in Android 11+ Wireless Debugging (`uid=2000`) `VOICE_CALL` audio capture with one-tap Settings redirect + Shizuku-style notification pairing (`RemoteInput`, automatic port detection via mDNS, loopback-first connect without requiring an active Wi-Fi transport pre-gate, auto-reconnect when paired — Wireless Debugging can be turned off once started), optional `Shizuku` compatibility, and standard microphone `AudioRecord` fallback. Audio is encoded as `.m4a` via `MediaCodec` + `MediaMuxer` and stored privately in app storage (`filesDir/recordings`), while also discovering legacy recordings in `Recordings/Nothing Dialer` / MediaStore when `READ_MEDIA_AUDIO` is granted.
-- **Selected call-log deletion & Deleted log audio records:** Delete individual calls or selected entries in Call History while keeping any associated recordings archived under **Settings → Call lists → Deleted log audio records** until explicitly cleared.
-- **Shizuku setup card:** Shows live status in Call Recording settings with direct actions (`Allow`, `Open`, `Get`) and status refresh.
+Call recording, Shizuku integration, built-in Wireless Debugging ADB capture, and recording library screens are intentionally excluded from the **Play Store** branch for Google Play policy compliance. Switch to `main` if you need call recording.
 
 ### Dialing, USSD, SIM, and blocking
 

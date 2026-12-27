@@ -44,7 +44,6 @@ android {
     }
 
     buildFeatures {
-        aidl = true
         buildConfig = true
     }
 
@@ -102,13 +101,4 @@ dependencies {
     
     // Nothing Ketchum SDK for native Glyph control
     compileOnly(files("libs/KetchumSDK_Community_20250805.jar"))
-
-    // Shizuku SDK for privileged uid=2000 call audio capture when user enables Shizuku
-    implementation("dev.rikka.shizuku:api:13.1.5")
-    implementation("dev.rikka.shizuku:provider:13.1.5")
-
-    // Built-in Android 11+ Wireless Debugging ADB client for Shizuku-free call audio capture
-    implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
-    implementation("com.github.MuntashirAkon:sun-security-android:1.1")
-    implementation("org.conscrypt:conscrypt-android:2.5.3")
 }

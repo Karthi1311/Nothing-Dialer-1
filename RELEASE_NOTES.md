@@ -4,7 +4,9 @@
 
 ---
 
-## v1.5.7+14 (main / GitHub — Unreleased)
+## v1.5.7+14 (playstore branch — Play Store safe edition)
+
+> Excludes call recording, Shizuku, built-in Wireless Debugging ADB, `READ_MEDIA_AUDIO`, and `FOREGROUND_SERVICE_MICROPHONE` for Google Play compliance. Includes Concept D UI, ring duration, 12h/24h time format, voicemail retry dedupe, call notes, callback reminders, modern in-call quick note, conference & ViLTE controls, and all security hardening fixes.
 
 ### Highlights
 

@@ -21,7 +21,6 @@
     <!-- Foreground service for background InCallService resilience -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- Bluetooth audio routing (Android 12+) -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Read phone contacts for Contacts tab -->
@@ -34,14 +33,9 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
-    <!-- Call audio recording & audio routing -->
+    <!-- Voice search & audio routing -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- Read previously saved call recordings from MediaStore / shared storage -->
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
     <!-- Carrier ViLTE video calling camera access -->
     <uses-permission android:name="android.permission.CAMERA" />
 
@@ -325,7 +319,7 @@
             android:name=".GlyphInCallService"
             android:permission="android.permission.BIND_INCALL_SERVICE"
             android:exported="true"
-            android:foregroundServiceType="phoneCall|microphone">
+            android:foregroundServiceType="phoneCall">
             <intent-filter>
                 <action android:name="android.telecom.InCallService" />
             </intent-filter>
@@ -337,10 +331,6 @@
 
         <receiver
             android:name=".CallActionReceiver"
-            android:exported="false" />
-
-        <receiver
-            android:name=".adb.AdbPairingReceiver"
             android:exported="false" />
 
         <receiver
@@ -360,34 +350,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- FileProvider for sharing private call recordings securely -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.recordings_provider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
-
-        <!-- Shizuku binder provider for call audio capture when Shizuku is active -->
-        <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:enabled="true"
-            android:exported="true"
-            android:multiprocess="false"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-
-        <!-- Built-in Wireless Debugging (uid=2000 app_process) binder receiver -->
-        <provider
-            android:name="com.rkkvishva.nothing_dialer.adb.LocalAdbBridgeProvider"
-            android:authorities="${applicationId}.adb_bridge"
-            android:enabled="true"
-            android:exported="true"
-            android:multiprocess="false" />
-
         <!-- Flutter embedding meta-data -->
         <meta-data
             android:name="flutterEmbedding"
@@ -395,7 +357,6 @@
     </application>
 
     <queries>
-        <package android:name="moe.shizuku.privileged.api" />
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT" />
             <data android:mimeType="text/plain" />

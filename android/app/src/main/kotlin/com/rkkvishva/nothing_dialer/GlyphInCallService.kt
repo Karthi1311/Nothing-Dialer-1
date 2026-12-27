@@ -20,7 +20,6 @@ import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import android.util.Log
 import android.widget.Toast
-import com.rkkvishva.nothing_dialer.shizuku.ShizukuRecorderBridge
 import java.util.IdentityHashMap
 import kotlin.concurrent.thread
 import io.flutter.embedding.engine.FlutterEngine
@@ -249,21 +248,11 @@ class GlyphInCallService : InCallService() {
         }
     }
 
-    private val recorderStateListener: () -> Unit = {
-        refreshForegroundNotification()
-    }
-
-    private val recorderErrorListener: (String) -> Unit = { message ->
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-    }
-
     override fun onCreate() {
         super.onCreate()
         Log.d(TAG, "onCreate")
         instance = this
         createNotificationChannel()
-        CallRecorder.addStateListener(recorderStateListener)
-        CallRecorder.addErrorListener(recorderErrorListener)
     }
 
     private fun createNotificationChannel() {
@@ -294,19 +283,9 @@ class GlyphInCallService : InCallService() {
         HardwareCallKeys.release()
         connectedAtByCall.clear()
         activeForegroundId = null
-        CallRecorder.removeStateListener(recorderStateListener)
-        CallRecorder.removeErrorListener(recorderErrorListener)
         pendingEndAndAnswerFallback?.let { mainHandler.removeCallbacks(it) }
         pendingEndAndAnswerFallback = null
         pendingEndAndAnswerTarget = null
-        pendingAutoRecordRunnable?.let { mainHandler.removeCallbacks(it) }
-        pendingAutoRecordRunnable = null
-        pendingAutoRecordTargetCall = null
-        pendingAutoRecordGeneration++
-        recordingOwnerCall = null
-        CallRecorder.stopRecording(this) {
-            ShizukuRecorderBridge.unbindAndDestroy(applicationContext)
-        }
         instance = null
         super.onDestroy()
     }
@@ -321,8 +300,6 @@ class GlyphInCallService : InCallService() {
     private var activeForegroundId: Int? = null
 
     private val pendingMmiCalls = mutableSetOf<Call>()
-    private val autoRecordAttemptedCalls = mutableSetOf<Call>()
-    private val manualRecordArmedCalls = mutableSetOf<Call>()
     private val autoSpeakerVideoCalls = mutableSetOf<Call>()
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -425,46 +402,6 @@ class GlyphInCallService : InCallService() {
         }
     }
 
-    fun isManualRecordArmed(call: Call?): Boolean = call != null && call in manualRecordArmedCalls
-
-    fun setManualRecordArmed(call: Call?, armed: Boolean) {
-        if (call == null) return
-        if (armed) manualRecordArmedCalls.add(call) else manualRecordArmedCalls.remove(call)
-    }
-
-    fun startRecordingForCall(call: Call?, numberOverride: String? = null): Boolean {
-        val target = call ?: currentCall
-        if (target != null && target.state != Call.STATE_ACTIVE) {
-            manualRecordArmedCalls.add(target)
-            return false
-        }
-        if (CallRecorder.isRecording) {
-            return target != null && recordingOwnerCall === target
-        }
-        val number = numberOverride ?: target?.details?.handle?.schemeSpecificPart ?: ""
-        prepareForRecording()
-        val ok = CallRecorder.startRecording(this, number)
-        if (ok) {
-            recordingOwnerCall = target
-        }
-        refreshForegroundNotification()
-        return ok
-    }
-
-    fun stopActiveRecording(manual: Boolean = true) {
-        pendingAutoRecordRunnable?.let { mainHandler.removeCallbacks(it) }
-        pendingAutoRecordRunnable = null
-        pendingAutoRecordTargetCall = null
-        pendingAutoRecordGeneration++
-        if (manual) {
-            recordingOwnerCall?.let { manualRecordArmedCalls.remove(it) }
-        }
-        recordingOwnerCall = null
-        pendingMicFgsForRecording = false
-        CallRecorder.stopRecording(this)
-        refreshForegroundNotification()
-    }
-
     fun canAddAnotherCall(): Boolean {
         return try {
             canAddCall()
@@ -523,15 +460,9 @@ class GlyphInCallService : InCallService() {
     }
 
     private var incomingFallbackRunnable: Runnable? = null
-    private var pendingAutoRecordRunnable: Runnable? = null
-    private var pendingAutoRecordTargetCall: Call? = null
-    private var pendingAutoRecordGeneration: Long = 0L
-    private var recordingOwnerCall: Call? = null
     private var pendingEndAndAnswerTarget: Pair<Call, Call>? = null
     private var pendingEndAndAnswerVideoState: Int = VideoProfile.STATE_AUDIO_ONLY
     private var pendingEndAndAnswerFallback: Runnable? = null
-    @Volatile
-    private var pendingMicFgsForRecording: Boolean = false
     private data class CallRingMeta(
         var everRang: Boolean,
         var everActive: Boolean,
@@ -680,14 +611,6 @@ class GlyphInCallService : InCallService() {
         callCallbacks[call] = callback
         call.registerCallback(callback)
 
-        if (!com.rkkvishva.nothing_dialer.adb.AdbRecorderBridge.isReady()) {
-            if (ShizukuRecorderBridge.isReady()) {
-                ShizukuRecorderBridge.warmUpAsync(this)
-            } else {
-                com.rkkvishva.nothing_dialer.adb.AdbRecorderBridge.autoReconnectIfPaired(this)
-            }
-        }
-
         if (isRingingState(call.state)) {
             LockscreenPopupActivity.userDismissed = false
             if (shouldLaunchIncomingFullScreen(call)) {
@@ -726,12 +649,6 @@ class GlyphInCallService : InCallService() {
         }
         notifyCallsChanged()
         HardwareCallKeys.sync(this)
-    }
-
-    fun prepareForRecording() {
-        pendingMicFgsForRecording = true
-        refreshForegroundNotification()
-        pendingMicFgsForRecording = false
     }
 
     /**
@@ -881,20 +798,13 @@ class GlyphInCallService : InCallService() {
      */
     private fun postForegroundNotification(id: Int, notification: Notification) {
         val previousId = activeForegroundId
-        val needsMicFgs = (CallRecorder.isRecording || pendingMicFgsForRecording) &&
-            CallRecorder.hasRecordPermission(this)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val fgsTypes = if (needsMicFgs) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                } else {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
-                }
                 try {
-                    startForeground(id, notification, fgsTypes)
-                } catch (e: Exception) {
-                    Log.w(TAG, "startForeground(id=$id, $fgsTypes) failed, falling back to PHONE_CALL: ${e.message}")
                     startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
+                } catch (e: Exception) {
+                    Log.w(TAG, "startForeground(id=$id) failed: ${e.message}")
+                    startForeground(id, notification)
                 }
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
@@ -1443,38 +1353,7 @@ class GlyphInCallService : InCallService() {
             LockscreenPopupActivity.dismissIfShowing()
             LockscreenPopupActivity.userDismissed = false
         }
-        autoRecordAttemptedCalls.remove(call)
-        manualRecordArmedCalls.remove(call)
         autoSpeakerVideoCalls.remove(call)
-
-        if (pendingAutoRecordTargetCall === call) {
-            pendingAutoRecordRunnable?.let { mainHandler.removeCallbacks(it) }
-            pendingAutoRecordRunnable = null
-            pendingAutoRecordTargetCall = null
-            pendingAutoRecordGeneration++
-        }
-
-        val ownerDisconnected = recordingOwnerCall === call
-        if (ownerDisconnected) {
-            recordingOwnerCall = null
-            pendingMicFgsForRecording = false
-            CallRecorder.stopRecording(this) {
-                mainHandler.post {
-                    val survivor = currentCall
-                    if (survivor != null &&
-                        survivor !== call &&
-                        survivor.state == Call.STATE_ACTIVE &&
-                        survivor in activeCalls &&
-                        survivor !in autoRecordAttemptedCalls &&
-                        !CallRecorder.isRecording
-                    ) {
-                        handleCallState(survivor, Call.STATE_ACTIVE)
-                    } else if (!hasOtherLiveCallsInternal(excluding = null) && !CallRecorder.isRecording) {
-                        ShizukuRecorderBridge.unbindAndDestroy(applicationContext)
-                    }
-                }
-            }
-        }
 
         if (call !== currentCall && currentCall != null && currentCall?.state != Call.STATE_DISCONNECTED) {
             refreshForegroundNotification()
@@ -1496,22 +1375,9 @@ class GlyphInCallService : InCallService() {
         } else {
             incomingFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
             incomingFallbackRunnable = null
-            pendingAutoRecordRunnable?.let { mainHandler.removeCallbacks(it) }
-            pendingAutoRecordRunnable = null
-            pendingAutoRecordTargetCall = null
-            pendingAutoRecordGeneration++
             pendingEndAndAnswerFallback?.let { mainHandler.removeCallbacks(it) }
             pendingEndAndAnswerFallback = null
             pendingEndAndAnswerTarget = null
-            pendingMicFgsForRecording = false
-            recordingOwnerCall = null
-            CallRecorder.stopRecording(this) {
-                mainHandler.post {
-                    if (!hasOtherLiveCallsInternal(excluding = null) && !CallRecorder.isRecording) {
-                        ShizukuRecorderBridge.unbindAndDestroy(applicationContext)
-                    }
-                }
-            }
             setCurrentCall(null)
             notifyCallsChanged()
             sendGlyphCommand("lightsOff")
@@ -1815,68 +1681,11 @@ class GlyphInCallService : InCallService() {
                 Log.d(TAG, "handleCallState: state=$state -> lightsOnActiveCall")
                 sendGlyphCommand("lightsOnActiveCall")
                 maybeAutoSpeakerForVideo(call)
-                if (call !in autoRecordAttemptedCalls && !CallRecorder.isRecording) {
-                    val number = call.details?.handle?.schemeSpecificPart ?: ""
-                    pendingAutoRecordRunnable?.let { mainHandler.removeCallbacks(it) }
-                    val gen = ++pendingAutoRecordGeneration
-                    pendingAutoRecordTargetCall = call
-                    val recordTask = Runnable {
-                        pendingAutoRecordRunnable = null
-                        if (gen != pendingAutoRecordGeneration) return@Runnable
-                        if (call !in activeCalls || call.state != Call.STATE_ACTIVE || CallRecorder.isRecording) {
-                            return@Runnable
-                        }
-                        if (manualRecordArmedCalls.remove(call)) {
-                            autoRecordAttemptedCalls.add(call)
-                            startRecordingForCall(call, numberOverride = number)
-                            return@Runnable
-                        }
-                        AutoRecordRuleEvaluator.evaluateAsync(this@GlyphInCallService, number) { shouldAuto ->
-                            if (gen != pendingAutoRecordGeneration) return@evaluateAsync
-                            if (call !in activeCalls || call.state != Call.STATE_ACTIVE || CallRecorder.isRecording) {
-                                return@evaluateAsync
-                            }
-                            autoRecordAttemptedCalls.add(call)
-                            if (shouldAuto) {
-                                startRecordingForCall(call, numberOverride = number)
-                            }
-                        }
-                    }
-                    pendingAutoRecordRunnable = recordTask
-                    mainHandler.postDelayed(recordTask, 350L)
-                }
             }
 
             Call.STATE_DISCONNECTED,
             Call.STATE_DISCONNECTING -> {
-                if (pendingAutoRecordTargetCall === call) {
-                    pendingAutoRecordRunnable?.let { mainHandler.removeCallbacks(it) }
-                    pendingAutoRecordRunnable = null
-                    pendingAutoRecordTargetCall = null
-                    pendingAutoRecordGeneration++
-                }
-                val ownerDisconnected = recordingOwnerCall === call
                 val noOtherLive = !hasOtherLiveCallsInternal(excluding = call)
-                if (ownerDisconnected || noOtherLive) {
-                    recordingOwnerCall = null
-                    pendingMicFgsForRecording = false
-                    CallRecorder.stopRecording(this) {
-                        mainHandler.post {
-                            val survivor = currentCall
-                            if (survivor != null &&
-                                survivor !== call &&
-                                survivor.state == Call.STATE_ACTIVE &&
-                                survivor in activeCalls &&
-                                survivor !in autoRecordAttemptedCalls &&
-                                !CallRecorder.isRecording
-                            ) {
-                                handleCallState(survivor, Call.STATE_ACTIVE)
-                            } else if (!hasOtherLiveCallsInternal(excluding = null) && !CallRecorder.isRecording) {
-                                ShizukuRecorderBridge.unbindAndDestroy(applicationContext)
-                            }
-                        }
-                    }
-                }
                 if (noOtherLive) {
                     Log.d(TAG, "handleCallState: state=$state -> lightsOff")
                     sendGlyphCommand("lightsOff")

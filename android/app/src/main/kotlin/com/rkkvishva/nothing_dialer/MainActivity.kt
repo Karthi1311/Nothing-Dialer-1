@@ -23,8 +23,6 @@ import android.util.Log
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.rkkvishva.nothing_dialer.adb.AdbRecorderBridge
-import com.rkkvishva.nothing_dialer.shizuku.ShizukuRecorderBridge
 import io.flutter.embedding.android.FlutterActivity
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -46,10 +44,7 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_PICK_RINGTONE = 1003
         const val REQUEST_VOICE_SEARCH = 1004
         const val REQUEST_VIDEO_CALL = 1005
-        const val REQUEST_AUDIO_LIBRARY_PERMISSION = 1006
-        const val REQUEST_DELETE_RECORDING = 1007
         const val REQUEST_WRITE_CALL_LOG_DELETE = 1008
-        const val REQUEST_CLEAR_DELETED_RECORDINGS = 1009
         const val EXTRA_OPEN_TAB = "open_tab"
 
         var isAppInForeground = false
@@ -103,12 +98,6 @@ class MainActivity : FlutterActivity() {
     /** Snapshot of phone-wide default before OEM ringtone picker (restore after). */
     private var defaultRingtoneBeforePick: android.net.Uri? = null
     private var voiceSearchResult: MethodChannel.Result? = null
-    private var pendingAudioPermissionResult: MethodChannel.Result? = null
-    private var pendingDeleteRecordingResult: MethodChannel.Result? = null
-    private var pendingDeleteRecordingFileName: String? = null
-    private var pendingClearDeletedRecordingsResult: MethodChannel.Result? = null
-    private var pendingClearDeletedFileNames: List<String> = emptyList()
-    private var pendingClearAlreadyDeletedCount: Int = 0
     private var pendingCallLogDeleteResult: MethodChannel.Result? = null
     private var pendingCallLogDeleteEntries: List<Map<String, Any?>> = emptyList()
     private var torchMethodChannel: MethodChannel? = null
@@ -124,7 +113,6 @@ class MainActivity : FlutterActivity() {
         }
         extractLaunchExtras(intent)
         handleDialpadIntent(intent)
-        com.rkkvishva.nothing_dialer.adb.AdbRecorderBridge.autoReconnectIfPaired(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -132,7 +120,6 @@ class MainActivity : FlutterActivity() {
         setIntent(intent)
         extractLaunchExtras(intent)
         handleDialpadIntent(intent)
-        com.rkkvishva.nothing_dialer.adb.AdbRecorderBridge.autoReconnectIfPaired(this)
     }
 
     private fun extractLaunchExtras(intent: Intent?) {
@@ -177,108 +164,13 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        // ── Call Recording Channel ──
-        MethodChannel(
+        EventChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            "nothing_dialer/recording"
-        ).setMethodCallHandler { call, result ->
+            "nothing_dialer/contacts",
+        ).setStreamHandler(ContactsChangeStreamHandler(applicationContext))
+
+        methodChannel!!.setMethodCallHandler { call, result ->
             when (call.method) {
-                "startRecording" -> {
-                    val number = call.argument<String>("number") ?: ""
-                    val activeCall = GlyphInCallService.currentCall
-                    val svc = GlyphInCallService.instance
-                    if (activeCall != null && activeCall.state != Call.STATE_ACTIVE) {
-                        svc?.setManualRecordArmed(activeCall, true)
-                        result.success(false)
-                    } else {
-                        val ok = if (svc != null) {
-                            svc.startRecordingForCall(activeCall, numberOverride = number)
-                        } else {
-                            CallRecorder.startRecording(this, number)
-                        }
-                        result.success(ok)
-                    }
-                }
-                "stopRecording" -> {
-                    val svc = GlyphInCallService.instance
-                    if (svc != null) {
-                        svc.stopActiveRecording(manual = true)
-                        result.success(null)
-                    } else {
-                        val f = CallRecorder.stopRecording(this)
-                        result.success(f)
-                    }
-                }
-                "isRecording" -> {
-                    result.success(CallRecorder.isRecording)
-                }
-                "getRecordings" -> {
-                    val number = call.argument<String>("number")
-                    val appCtx = applicationContext
-                    runAsyncResult(result) {
-                        CallRecorder.getRecordings(appCtx, number)
-                    }
-                }
-                "getRecordedNumbers" -> {
-                    val appCtx = applicationContext
-                    runAsyncResult(result) {
-                        CallRecorder.getRecordedNumbers(appCtx)
-                    }
-                }
-                "hasAudioLibraryPermission" -> {
-                    result.success(CallRecorder.hasAudioLibraryPermission(this))
-                }
-                "requestAudioLibraryPermission" -> {
-                    if (CallRecorder.hasAudioLibraryPermission(this)) {
-                        result.success(true)
-                    } else {
-                        pendingAudioPermissionResult?.success(false)
-                        pendingAudioPermissionResult = result
-                        val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            Manifest.permission.READ_MEDIA_AUDIO
-                        } else {
-                            Manifest.permission.READ_EXTERNAL_STORAGE
-                        }
-                        ActivityCompat.requestPermissions(
-                            this,
-                            arrayOf(perm),
-                            REQUEST_AUDIO_LIBRARY_PERMISSION,
-                        )
-                    }
-                }
-                "deleteRecording" -> {
-                    val path = call.argument<String>("path") ?: ""
-                    val appCtx = applicationContext
-                    ioExecutor.execute {
-                        val outcome = CallRecorder.deleteRecordingWithOutcome(appCtx, path)
-                        mainHandler.post {
-                            when (outcome) {
-                                CallRecorder.DeleteRecordingResult.Deleted -> result.success(true)
-                                CallRecorder.DeleteRecordingResult.Failed -> result.success(false)
-                                is CallRecorder.DeleteRecordingResult.NeedsConfirmation -> {
-                                    try {
-                                        pendingDeleteRecordingResult?.success(false)
-                                        pendingDeleteRecordingResult = result
-                                        pendingDeleteRecordingFileName = outcome.fileName
-                                        startIntentSenderForResult(
-                                            outcome.intentSender,
-                                            REQUEST_DELETE_RECORDING,
-                                            null,
-                                            0,
-                                            0,
-                                            0,
-                                        )
-                                    } catch (e: Exception) {
-                                        Log.w(TAG, "Delete confirmation prompt failed: ${e.message}")
-                                        pendingDeleteRecordingResult = null
-                                        pendingDeleteRecordingFileName = null
-                                        result.success(false)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
                 "deleteCallLogs" -> {
                     val rawEntries = call.argument<List<Map<String, Any?>>>("entries") ?: emptyList()
                     if (rawEntries.isEmpty()) {
@@ -300,173 +192,6 @@ class MainActivity : FlutterActivity() {
                         performDeleteCallLogs(rawEntries, result)
                     }
                 }
-                "clearDeletedLogRecordings" -> {
-                    val appCtx = applicationContext
-                    ioExecutor.execute {
-                        when (val outcome = CallRecorder.clearDeletedLogRecordingsWithOutcome(appCtx)) {
-                            is CallRecorder.ClearDeletedRecordingsResult.Completed -> {
-                                mainHandler.post {
-                                    result.success(
-                                        mapOf(
-                                            "deletedCount" to outcome.deletedCount,
-                                            "failedCount" to outcome.failedCount,
-                                        ),
-                                    )
-                                }
-                            }
-                            is CallRecorder.ClearDeletedRecordingsResult.NeedsConfirmation -> {
-                                mainHandler.post {
-                                    try {
-                                        pendingClearDeletedRecordingsResult?.success(
-                                            mapOf("deletedCount" to 0, "failedCount" to 0),
-                                        )
-                                        pendingClearDeletedRecordingsResult = result
-                                        pendingClearDeletedFileNames = outcome.pendingFileNames
-                                        pendingClearAlreadyDeletedCount = outcome.alreadyDeletedCount
-                                        startIntentSenderForResult(
-                                            outcome.intentSender,
-                                            REQUEST_CLEAR_DELETED_RECORDINGS,
-                                            null,
-                                            0,
-                                            0,
-                                            0,
-                                        )
-                                    } catch (e: Exception) {
-                                        Log.w(TAG, "Batch delete confirmation prompt failed: ${e.message}")
-                                        pendingClearDeletedRecordingsResult = null
-                                        pendingClearDeletedFileNames = emptyList()
-                                        pendingClearAlreadyDeletedCount = 0
-                                        result.success(
-                                            mapOf(
-                                                "deletedCount" to outcome.alreadyDeletedCount,
-                                                "failedCount" to outcome.pendingFileNames.size,
-                                            ),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                "shareRecording" -> {
-                    val path = call.argument<String>("path") ?: ""
-                    val ok = CallRecorder.shareRecording(this, path)
-                    result.success(ok)
-                }
-                "getRecordingEngineStatus" -> {
-                    val status = ShizukuRecorderBridge.getStatusMap(this).toMutableMap()
-                    status.putAll(AdbRecorderBridge.getStatusMap(this))
-                    status["microphoneGranted"] = CallRecorder.hasRecordPermission(this)
-                    status["audioPermissionGranted"] = CallRecorder.hasAudioLibraryPermission(this)
-                    status["privilegedCaptureReady"] = AdbRecorderBridge.isReady() || ShizukuRecorderBridge.isReady()
-                    result.success(status)
-                }
-                "requestShizukuPermission" -> {
-                    ShizukuRecorderBridge.requestPermission { granted ->
-                        result.success(granted)
-                    }
-                }
-                "openShizukuApp" -> {
-                    result.success(ShizukuRecorderBridge.openShizukuApp(this))
-                }
-                "startAdbDiscovery" -> {
-                    AdbRecorderBridge.startMdnsDiscovery(this)
-                    result.success(true)
-                }
-                "stopAdbDiscovery" -> {
-                    val force = call.argument<Boolean>("force") ?: false
-                    AdbRecorderBridge.stopMdnsDiscovery(force = force)
-                    result.success(true)
-                }
-                "getAdbDiagnostics" -> {
-                    result.success(AdbRecorderBridge.buildDiagnosticsText(this))
-                }
-                "openWirelessDebuggingSettings" -> {
-                    result.success(AdbRecorderBridge.openWirelessDebuggingSettings(this))
-                }
-                "startAdbNotificationPairing" -> {
-                    val notifStarted = com.rkkvishva.nothing_dialer.adb.AdbPairingNotifier.startSession(this)
-                    val settingsOpened = AdbRecorderBridge.openWirelessDebuggingSettings(this)
-                    result.success(
-                        mapOf(
-                            "notificationShown" to notifStarted,
-                            "settingsOpened" to settingsOpened,
-                        ),
-                    )
-                }
-                "cancelAdbNotificationPairing" -> {
-                    com.rkkvishva.nothing_dialer.adb.AdbPairingNotifier.cancelPromptIfActive(this)
-                    result.success(true)
-                }
-                "pairAndStartAdbRecorder" -> {
-                    val port = call.argument<Int>("pairingPort") ?: 0
-                    val code = call.argument<String>("pairingCode") ?: ""
-                    val connectPort = call.argument<Int>("connectPort")
-                    AdbRecorderBridge.pairAndStart(this, port, code, connectPort) { ok, err ->
-                        result.success(mapOf("ok" to ok, "error" to err))
-                    }
-                }
-                "startAdbRecorder" -> {
-                    val connectPort = call.argument<Int>("connectPort")
-                    AdbRecorderBridge.startDaemon(this, connectPort) { ok, err ->
-                        result.success(mapOf("ok" to ok, "error" to err))
-                    }
-                }
-                "stopAdbRecorder" -> {
-                    AdbRecorderBridge.stopDaemon {
-                        result.success(true)
-                    }
-                }
-                else -> result.notImplemented()
-            }
-        }
-
-        // ── Native Audio Player Channel ──
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "nothing_dialer/player"
-        ).setMethodCallHandler { call, result ->
-            when (call.method) {
-                "playAudio" -> {
-                    val path = call.argument<String>("path") ?: ""
-                    val speaker = call.argument<Boolean>("speaker") ?: true
-                    val pos = call.argument<Int>("positionMs") ?: 0
-                    val ok = NativeAudioPlayer.play(this, path, speaker, pos)
-                    result.success(ok)
-                }
-                "pauseAudio" -> {
-                    result.success(NativeAudioPlayer.pause())
-                }
-                "seekAudio" -> {
-                    val pos = call.argument<Int>("positionMs") ?: 0
-                    result.success(NativeAudioPlayer.seek(pos))
-                }
-                "stopAudio" -> {
-                    val path = call.argument<String>("path")
-                    result.success(NativeAudioPlayer.stop(path, this))
-                }
-                "setAudioRoute" -> {
-                    val speaker = call.argument<Boolean>("speaker") ?: true
-                    result.success(NativeAudioPlayer.setAudioRoute(this, speaker))
-                }
-                "getPlaybackState" -> {
-                    result.success(NativeAudioPlayer.getPlaybackState())
-                }
-                "getAudioDuration" -> {
-                    val path = call.argument<String>("path") ?: ""
-                    result.success(NativeAudioPlayer.getAudioDuration(this, path))
-                }
-                else -> result.notImplemented()
-            }
-        }
-
-        EventChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "nothing_dialer/contacts",
-        ).setStreamHandler(ContactsChangeStreamHandler(applicationContext))
-
-        methodChannel!!.setMethodCallHandler { call, result ->
-            when (call.method) {
                 "isNothingDevice" -> {
                     val m = Build.MANUFACTURER.orEmpty()
                     val b = Build.BRAND.orEmpty()
@@ -1396,12 +1121,6 @@ class MainActivity : FlutterActivity() {
                     Toast.makeText(this, getString(R.string.in_call_camera_permission_required), Toast.LENGTH_SHORT).show()
                 }
             }
-            REQUEST_AUDIO_LIBRARY_PERMISSION -> {
-                val granted = grantResults.isNotEmpty() &&
-                    grantResults[0] == PackageManager.PERMISSION_GRANTED
-                pendingAudioPermissionResult?.success(granted || CallRecorder.hasAudioLibraryPermission(this))
-                pendingAudioPermissionResult = null
-            }
             REQUEST_WRITE_CALL_LOG_DELETE -> {
                 val res = pendingCallLogDeleteResult
                 val entries = pendingCallLogDeleteEntries
@@ -1426,7 +1145,6 @@ class MainActivity : FlutterActivity() {
     ) {
         val appCtx = applicationContext
         ioExecutor.execute {
-            val archivedCount = CallRecorder.archiveRecordingsForDeletedLogs(appCtx, entries)
             val requestedIds = entries
                 .mapNotNull { it["id"]?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }
                 .distinct()
@@ -1455,7 +1173,7 @@ class MainActivity : FlutterActivity() {
                 result.success(
                     mapOf(
                         "deletedCount" to deletedCount,
-                        "archivedCount" to archivedCount,
+                        "archivedCount" to 0,
                     ),
                 )
             }
@@ -1529,33 +1247,6 @@ class MainActivity : FlutterActivity() {
                 voiceSearchResult?.success(null)
             }
             voiceSearchResult = null
-        } else if (requestCode == REQUEST_DELETE_RECORDING) {
-            if (resultCode == RESULT_OK) {
-                val fileName = pendingDeleteRecordingFileName
-                if (!fileName.isNullOrEmpty()) {
-                    ioExecutor.execute {
-                        CallRecorder.removeDeletedLogMetadata(applicationContext, listOf(fileName))
-                    }
-                }
-            }
-            pendingDeleteRecordingFileName = null
-            pendingDeleteRecordingResult?.success(resultCode == RESULT_OK)
-            pendingDeleteRecordingResult = null
-        } else if (requestCode == REQUEST_CLEAR_DELETED_RECORDINGS) {
-            val res = pendingClearDeletedRecordingsResult
-            val fileNames = pendingClearDeletedFileNames
-            val alreadyDeleted = pendingClearAlreadyDeletedCount
-            pendingClearDeletedRecordingsResult = null
-            pendingClearDeletedFileNames = emptyList()
-            pendingClearAlreadyDeletedCount = 0
-            if (resultCode == RESULT_OK) {
-                ioExecutor.execute {
-                    CallRecorder.removeDeletedLogMetadata(applicationContext, fileNames)
-                }
-                res?.success(mapOf("deletedCount" to (alreadyDeleted + fileNames.size), "failedCount" to 0))
-            } else {
-                res?.success(mapOf("deletedCount" to alreadyDeleted, "failedCount" to fileNames.size))
-            }
         }
     }
 
@@ -1586,14 +1277,6 @@ class MainActivity : FlutterActivity() {
         ringtoneResult = null
         voiceSearchResult?.success(null)
         voiceSearchResult = null
-        pendingAudioPermissionResult?.success(false)
-        pendingAudioPermissionResult = null
-        pendingDeleteRecordingResult?.success(false)
-        pendingDeleteRecordingResult = null
-        pendingDeleteRecordingFileName = null
-        pendingClearDeletedRecordingsResult?.success(mapOf("deletedCount" to 0, "failedCount" to 0))
-        pendingClearDeletedRecordingsResult = null
-        pendingClearDeletedFileNames = emptyList()
         pendingCallLogDeleteResult?.success(mapOf("deletedCount" to 0, "archivedCount" to 0))
         pendingCallLogDeleteResult = null
         pendingCallLogDeleteEntries = emptyList()
