@@ -1177,7 +1177,7 @@ class _AdbSetupDialogState extends State<_AdbSetupDialog> {
     if (_statusStage == 'paired_connecting') {
       return l10n.adbStatusPairedConnecting;
     }
-    if (!_wifiConnected) {
+    if (!_wifiConnected && _wirelessEnabled != true) {
       return l10n.adbStatusWifiOff;
     }
     if (_wirelessEnabled == false) {

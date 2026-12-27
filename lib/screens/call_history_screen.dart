@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:call_log/call_log.dart';
-import 'package:intl/intl.dart';
 import 'package:nothing_dialer/l10n/app_localizations.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,11 +10,13 @@ import '../main.dart' as main_app;
 import '../services/app_font_config.dart';
 import '../services/call_notes_service.dart';
 import '../services/call_reminder_service.dart';
+import '../services/call_ring_duration_service.dart';
 import '../services/contact_sim_prefs.dart';
 import '../services/l10n_format.dart';
 import '../services/native_call_log.dart';
 import '../services/recording_library_service.dart';
 import '../services/sim_icon_colors.dart';
+import '../services/time_format_prefs.dart';
 import '../widgets/dialer_font_scope.dart';
 import '../widgets/inline_call_player.dart';
 import '../widgets/sim_badge.dart';
@@ -51,6 +52,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
   List<CallLogEntry> _entries = [];
   Map<String, CallRecordingItem> _matchedRecordings = {};
   Map<String, CallNoteEntry> _matchedNotes = {};
+  Map<String, int> _ringDurations = {};
   List<CallNoteEntry> _unmatchedNotes = [];
   List<CallReminderItem> _reminders = [];
   List<Map<dynamic, dynamic>> _sims = [];
@@ -169,6 +171,13 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
           if (!matchedKeys.contains(n.key)) n,
       ];
       final reminders = await CallReminderService.listForNumber(widget.number);
+      final ringEntries = await CallRingDurationService.getForNumber(
+        widget.number,
+      );
+      final ringDurations = CallRingDurationService.matchRingDurationsToEntries(
+        filtered,
+        ringEntries,
+      );
       final simPref = await ContactSimPrefs.load(
         contactId: widget.contactId,
         number: widget.number,
@@ -189,6 +198,7 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
           _entries = filtered;
           _matchedRecordings = matched;
           _matchedNotes = matchedNotes;
+          _ringDurations = ringDurations;
           _unmatchedNotes = unmatchedNotes;
           _reminders = reminders;
           _simPref = simPref;
@@ -606,7 +616,15 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
     );
     if (!mounted) return;
     if (created != null) {
-      final fmt = DateFormat.MMMd().add_jm().format(picked);
+      final use24Hour = resolveUse24HourFormat(
+        mode: main_app.timeFormatModeNotifier.value,
+        systemUse24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
+      );
+      final fmt = buildDateTimeFormat(
+        Localizations.localeOf(context).toString(),
+        use24Hour: use24Hour,
+        includeYear: false,
+      ).format(picked);
       setState(() => _reminders = [..._reminders, created]);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.historyRemindScheduled(fmt))),
@@ -800,9 +818,16 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
               avatar: Icon(Icons.alarm_rounded, size: 16, color: cs.primary),
               label: Text(
                 l10n.historyReminderUpcoming(
-                  DateFormat.MMMd(locale)
-                      .add_jm()
-                      .format(DateTime.fromMillisecondsSinceEpoch(r.triggerAtMs)),
+                  buildDateTimeFormat(
+                    locale,
+                    use24Hour: resolveUse24HourFormat(
+                      mode: main_app.timeFormatModeNotifier.value,
+                      systemUse24Hour: MediaQuery.alwaysUse24HourFormatOf(
+                        context,
+                      ),
+                    ),
+                    includeYear: false,
+                  ).format(DateTime.fromMillisecondsSinceEpoch(r.triggerAtMs)),
                 ),
               ),
               onDeleted: () async {
@@ -1222,7 +1247,18 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
                                     ),
                                     if (note.timestampMs > 0)
                                       Text(
-                                        DateFormat.yMMMd(locale).add_jm().format(
+                                        buildDateTimeFormat(
+                                          locale,
+                                          use24Hour: resolveUse24HourFormat(
+                                            mode: main_app
+                                                .timeFormatModeNotifier
+                                                .value,
+                                            systemUse24Hour: MediaQuery
+                                                .alwaysUse24HourFormatOf(
+                                                  context,
+                                                ),
+                                          ),
+                                        ).format(
                                           DateTime.fromMillisecondsSinceEpoch(
                                             note.timestampMs,
                                           ),
@@ -1310,7 +1346,11 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
     final cs = Theme.of(context).colorScheme;
     final startMs = entry.timestamp ?? 0;
     final durationSec = entry.duration ?? 0;
-    final timeFmt = DateFormat.jm(locale);
+    final use24Hour = resolveUse24HourFormat(
+      mode: main_app.timeFormatModeNotifier.value,
+      systemUse24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    final timeFmt = buildClockFormat(locale, use24Hour: use24Hour);
     final startDt = DateTime.fromMillisecondsSinceEpoch(startMs);
     final startStr = timeFmt.format(startDt);
     final endStr = durationSec > 0
@@ -1336,13 +1376,17 @@ class _CallHistoryScreenState extends State<CallHistoryScreen>
     );
     final simName = entry.simDisplayName?.trim() ?? '';
     final isWifi = isWifiCallType(entry.callType);
+    final key = _entryKey(entry);
+    final ringLabel = CallRingDurationService.formatRingDuration(
+      _ringDurations[key],
+    );
     final subtitleParts = <String>[
       timeWindow,
       if (durationSec > 0 || outcome != typeName) outcome,
+      if (ringLabel != null) ringLabel,
       if (isWifi) l10n.historyWifiCall,
     ];
 
-    final key = _entryKey(entry);
     final rec = _matchedRecordings[key];
     final note = _matchedNotes[key];
     final isSelected = _selectedKeys.contains(key);

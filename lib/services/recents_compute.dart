@@ -4,6 +4,7 @@
 import 'package:call_log/call_log.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
+import 'time_format_prefs.dart';
 
 /// Labels for relative/date strings used in the recents isolate.
 class RecentsTimeLabels {
@@ -41,6 +42,7 @@ class RecentsComputeArgs {
   final int nowMs;
   final RecentsTimeLabels timeLabels;
   final String frequentPeriodLabel;
+  final bool use24Hour;
 
   const RecentsComputeArgs({
     required this.allEntries,
@@ -53,6 +55,7 @@ class RecentsComputeArgs {
     required this.nowMs,
     required this.timeLabels,
     required this.frequentPeriodLabel,
+    this.use24Hour = false,
   });
 }
 
@@ -123,7 +126,10 @@ RecentsProcessOutput _buildRecentsData(RecentsComputeArgs args) {
   final dateFmt = DateFormat('yyyy-MM-dd');
   final monthDayLongFmt = DateFormat('MMMM d', args.timeLabels.localeName);
   final monthDayShortFmt = DateFormat('MMM d', args.timeLabels.localeName);
-  final hourMinFmt = DateFormat('HH:mm', args.timeLabels.localeName);
+  final hourMinFmt = buildClockFormat(
+    args.timeLabels.localeName,
+    use24Hour: args.use24Hour,
+  );
   final fullDateFmt = DateFormat('MMM d, yyyy', args.timeLabels.localeName);
 
   final groupedFiltered = _groupEntries(

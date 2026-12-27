@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.os.Process
 import android.util.Log
 import com.rkkvishva.nothing_dialer.shizuku.ICallAudioCaptureService
+import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -132,7 +133,13 @@ class LocalAdbBridgeProvider : ContentProvider() {
         val oldServiceToReplace: ICallAudioCaptureService?
         synchronized(lock) {
             val token = expectedToken
-            if (token.isNullOrEmpty() || arg != token) {
+            val tokenMatches = !token.isNullOrEmpty() &&
+                arg != null &&
+                MessageDigest.isEqual(
+                    arg.toByteArray(Charsets.UTF_8),
+                    token.toByteArray(Charsets.UTF_8),
+                )
+            if (!tokenMatches) {
                 Log.w(TAG, "Rejected registration with invalid or expired token")
                 throw SecurityException("Invalid registration token")
             }

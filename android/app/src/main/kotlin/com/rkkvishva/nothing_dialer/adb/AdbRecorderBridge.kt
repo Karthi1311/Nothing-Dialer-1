@@ -18,6 +18,7 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.Socket
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
@@ -166,15 +167,60 @@ object AdbRecorderBridge {
             .joinToString("") { "%02x".format(it) }
     }
 
+    @Suppress("DEPRECATION")
     fun isWifiConnected(context: Context): Boolean {
         return try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 ?: return true
-            val network = cm.activeNetwork ?: return false
-            val caps = cm.getNetworkCapabilities(network) ?: return false
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+            val activeCaps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+            if (activeCaps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
+                return true
+            }
+            // Check all networks so Wi-Fi without internet / hotspot still counts
+            // when mobile data holds activeNetwork.
+            for (network in cm.allNetworks) {
+                val caps = cm.getNetworkCapabilities(network) ?: continue
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    return true
+                }
+            }
+            false
         } catch (_: Throwable) {
             true
+        }
+    }
+
+    /**
+     * Matches Shizuku's `AdbMdns` check: accepts loopback or any address belonging
+     * to a local network interface so mDNS never dials another LAN device.
+     */
+    private fun isLocalHostAddress(addr: InetAddress?): Boolean {
+        if (addr == null) return false
+        if (addr.isLoopbackAddress) return true
+        return try {
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return false
+            for (iface in interfaces) {
+                val addrs = iface.inetAddresses
+                while (addrs.hasMoreElements()) {
+                    if (addrs.nextElement().address.contentEquals(addr.address)) {
+                        return true
+                    }
+                }
+            }
+            false
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun isTcpPortOpen(host: String, port: Int, timeoutMs: Int = 500): Boolean {
+        return try {
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress(host, port), timeoutMs)
+                true
+            }
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -210,7 +256,7 @@ object AdbRecorderBridge {
                     appCtx,
                     AdbMdns.SERVICE_TYPE_TLS_PAIRING,
                 ) { addr: InetAddress?, port: Int ->
-                    if (port > 0) {
+                    if (port > 0 && (addr == null || isLocalHostAddress(addr))) {
                         val host = normalizeDiscoveredHost(addr)
                         val changed = discoveredPairingPort != port || discoveredPairingHost != host
                         discoveredPairingPort = port
@@ -230,7 +276,7 @@ object AdbRecorderBridge {
                     appCtx,
                     AdbMdns.SERVICE_TYPE_TLS_CONNECT,
                 ) { addr: InetAddress?, port: Int ->
-                    if (port > 0) {
+                    if (port > 0 && (addr == null || isLocalHostAddress(addr))) {
                         discoveredConnectPort = port
                         discoveredConnectHost = normalizeDiscoveredHost(addr)
                     }
@@ -256,7 +302,7 @@ object AdbRecorderBridge {
                 appCtx,
                 AdbMdns.SERVICE_TYPE_TLS_CONNECT,
             ) { addr: InetAddress?, port: Int ->
-                if (port > 0) {
+                if (port > 0 && (addr == null || isLocalHostAddress(addr))) {
                     discoveredConnectPort = port
                     discoveredConnectHost = normalizeDiscoveredHost(addr)
                 }
@@ -434,14 +480,8 @@ object AdbRecorderBridge {
                     postResult(callback, true, null)
                     return@execute
                 }
-                if (!isWifiConnected(appCtx)) {
-                    val msg = appCtx.getString(R.string.adb_recorder_wifi_required)
-                    statusStage = "wifi_off"
-                    lastError = msg
-                    postResult(callback, false, msg)
-                    return@execute
-                }
-
+                // Match Shizuku: do not block pairing solely on cm.activeNetwork Wi-Fi state;
+                // attempt local/discovered hosts directly and only report Wi-Fi off if pairing fails.
                 val mgr = AdbConnectionManagerImpl.getInstance(appCtx)
                 val usedCachedPort = discoveredPairingPort == pairingPort
                 val pairHosts = buildCandidateHosts(
@@ -582,8 +622,7 @@ object AdbRecorderBridge {
         val allowReattach = canReattach && (now - lastReattachAttemptElapsedMs >= REATTACH_COOLDOWN_MS)
         val allowTcpConnect = paired &&
             (now - lastAutoReconnectAttemptElapsedMs >= AUTO_RECONNECT_COOLDOWN_MS) &&
-            isWifiConnected(appCtx) &&
-            isWirelessDebuggingEnabled(appCtx) != false
+            isWirelessDebuggingEnabled(appCtx) == true
         if (!allowReattach && !allowTcpConnect) return
         if (!autoReconnectInFlight.compareAndSet(false, true)) return
 
@@ -618,7 +657,9 @@ object AdbRecorderBridge {
     }
 
     private fun buildCandidateHosts(discoveredHost: String?): List<String> =
-        listOfNotNull(discoveredHost?.takeIf { it.isNotBlank() }, LOOPBACK).distinct()
+        // Prefer loopback first (matches Shizuku's AdbClient("127.0.0.1", port)),
+        // then fall back to the mDNS-resolved local interface address.
+        listOfNotNull(LOOPBACK, discoveredHost?.takeIf { it.isNotBlank() }).distinct()
 
     private fun connectAndLaunchDaemon(
         appCtx: Context,
@@ -628,11 +669,13 @@ object AdbRecorderBridge {
     ): String? {
         if (isReady()) return null
 
-        if (!isWifiConnected(appCtx)) {
-            statusStage = "wifi_off"
-            return appCtx.getString(R.string.adb_recorder_wifi_required)
-        }
-        if (isWirelessDebuggingEnabled(appCtx) == false) {
+        val wirelessEnabled = isWirelessDebuggingEnabled(appCtx)
+        val hasExplicitOrCachedPort =
+            connectPortOverride?.takeIf { it in 1..65535 } != null ||
+                discoveredConnectPort?.takeIf { it in 1..65535 } != null
+        // Match Shizuku: don't pre-block on active Wi-Fi transport; only abort early
+        // if Wireless Debugging is explicitly OFF and no port is available to probe.
+        if (wirelessEnabled == false && !hasExplicitOrCachedPort) {
             statusStage = "wireless_off"
             return appCtx.getString(R.string.adb_recorder_wireless_debugging_off)
         }
@@ -699,14 +742,22 @@ object AdbRecorderBridge {
         }
 
         if (!connected || !mgr.isConnected) {
-            statusStage = "connect_failed"
-            return appCtx.getString(
-                if (justPaired) {
-                    R.string.adb_recorder_paired_connect_failed
-                } else {
-                    R.string.adb_recorder_connect_failed
-                },
-            )
+            return if (isWirelessDebuggingEnabled(appCtx) == false) {
+                statusStage = "wireless_off"
+                appCtx.getString(R.string.adb_recorder_wireless_debugging_off)
+            } else if (!isWifiConnected(appCtx)) {
+                statusStage = "wifi_off"
+                appCtx.getString(R.string.adb_recorder_wifi_required)
+            } else {
+                statusStage = "connect_failed"
+                appCtx.getString(
+                    if (justPaired) {
+                        R.string.adb_recorder_paired_connect_failed
+                    } else {
+                        R.string.adb_recorder_connect_failed
+                    },
+                )
+            }
         }
 
         statusStage = "starting_daemon"
@@ -783,6 +834,9 @@ object AdbRecorderBridge {
         port: Int,
     ): Boolean {
         for (host in buildCandidateHosts(discoveredHost)) {
+            if (!isTcpPortOpen(host, port)) {
+                continue
+            }
             try {
                 if (mgr.connect(host, port) && mgr.isConnected) {
                     return true

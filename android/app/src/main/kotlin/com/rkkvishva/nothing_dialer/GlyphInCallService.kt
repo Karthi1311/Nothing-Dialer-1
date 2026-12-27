@@ -532,7 +532,14 @@ class GlyphInCallService : InCallService() {
     private var pendingEndAndAnswerFallback: Runnable? = null
     @Volatile
     private var pendingMicFgsForRecording: Boolean = false
-    private data class CallRingMeta(var everRang: Boolean, var everActive: Boolean)
+    private data class CallRingMeta(
+        var everRang: Boolean,
+        var everActive: Boolean,
+        var everOutgoingRing: Boolean = false,
+        var ringStartElapsedMs: Long = 0L,
+        var ringEndElapsedMs: Long = 0L,
+        var ringStartWallMs: Long = 0L,
+    )
     private val callRingMeta = mutableMapOf<Call, CallRingMeta>()
 
     private fun setCurrentCall(call: Call?) {
@@ -656,9 +663,17 @@ class GlyphInCallService : InCallService() {
             setCurrentCall(call)
         }
 
+        val isIncomingRing = isRingingState(call.state)
+        val isOutgoingDial = call.state == Call.STATE_DIALING
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        val creationWall = call.details?.creationTimeMillis?.takeIf { it > 0L }
+            ?: System.currentTimeMillis()
         callRingMeta[call] = CallRingMeta(
-            everRang = isRingingState(call.state),
+            everRang = isIncomingRing,
             everActive = call.state == Call.STATE_ACTIVE,
+            everOutgoingRing = isOutgoingDial,
+            ringStartElapsedMs = if (isIncomingRing || isOutgoingDial) nowElapsed else 0L,
+            ringStartWallMs = creationWall,
         )
 
         val callback = buildCallback()
@@ -1364,6 +1379,40 @@ class GlyphInCallService : InCallService() {
 
         val meta = callRingMeta.remove(call)
         val number = call.details?.handle?.schemeSpecificPart?.trim().orEmpty()
+        if (meta != null && !meta.everActive && number.isNotEmpty() &&
+            (meta.everRang || meta.everOutgoingRing)
+        ) {
+            val endElapsed = if (meta.ringEndElapsedMs > 0L) {
+                meta.ringEndElapsedMs
+            } else {
+                android.os.SystemClock.elapsedRealtime()
+            }
+            val elapsedMs = if (meta.ringStartElapsedMs > 0L) {
+                (endElapsed - meta.ringStartElapsedMs).coerceAtLeast(0L)
+            } else {
+                -1L
+            }
+            val ringSec = if (elapsedMs >= 0L) ((elapsedMs + 500L) / 1000L).toInt() else -1
+            val callTsMs = call.details?.creationTimeMillis?.takeIf { it > 0L }
+                ?: meta.ringStartWallMs
+            val direction = if (meta.everRang) "incoming" else "outgoing"
+            if (ringSec >= 0 && callTsMs > 0L) {
+                val appCtx = applicationContext
+                Thread {
+                    try {
+                        CallRingDurationStore.record(
+                            context = appCtx,
+                            number = number,
+                            timestampMs = callTsMs,
+                            durationSec = ringSec,
+                            direction = direction,
+                        )
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to save ring duration: ${e.message}")
+                    }
+                }.apply { isDaemon = true }.start()
+            }
+        }
         if (meta != null && meta.everRang && !meta.everActive && number.isNotEmpty()) {
             val cause = call.details?.disconnectCause?.code ?: DisconnectCause.UNKNOWN
             if (cause != DisconnectCause.REJECTED) {
@@ -1373,7 +1422,7 @@ class GlyphInCallService : InCallService() {
                         try {
                             val cname = ContactLookup.getContactName(appCtx, number)
                             MissedCallNotifier.show(appCtx, number, cname, 1)
-                            Log.d(TAG, "Posted missed call (fallback) for $number")
+                            Log.d(TAG, "Posted missed call (fallback)")
                         } catch (e: Exception) {
                             Log.w(TAG, "Failed to post missed call fallback: ${e.message}")
                         }
@@ -1517,8 +1566,23 @@ class GlyphInCallService : InCallService() {
                 return
             }
             callRingMeta[call]?.let { m ->
-                if (state == Call.STATE_RINGING) m.everRang = true
+                val nowElapsed = android.os.SystemClock.elapsedRealtime()
+                if (state == Call.STATE_RINGING) {
+                    if (!m.everRang || m.ringStartElapsedMs == 0L) {
+                        m.ringStartElapsedMs = nowElapsed
+                    }
+                    m.everRang = true
+                }
+                if (state == Call.STATE_DIALING && !m.everOutgoingRing) {
+                    m.ringStartElapsedMs = nowElapsed
+                    m.everOutgoingRing = true
+                }
                 if (state == Call.STATE_ACTIVE) m.everActive = true
+                if ((state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING) &&
+                    m.ringEndElapsedMs == 0L
+                ) {
+                    m.ringEndElapsedMs = nowElapsed
+                }
             }
             val ussd = TelUris.isUssdOrMmi(
                 call.details?.handle?.schemeSpecificPart.orEmpty(),

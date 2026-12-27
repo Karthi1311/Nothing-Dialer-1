@@ -1036,6 +1036,19 @@ class MainActivity : FlutterActivity() {
                         CallNotesStore.getAllNotes(appCtx)
                     }
                 }
+                "getAllCallRingDurations" -> {
+                    val appCtx = applicationContext
+                    runOnIo(result, "RING_DURATIONS_LOAD_ALL") {
+                        CallRingDurationStore.getAll(appCtx)
+                    }
+                }
+                "getCallRingDurationsForNumber" -> {
+                    val number = (call.argument<String>("number") ?: "").take(64)
+                    val appCtx = applicationContext
+                    runOnIo(result, "RING_DURATIONS_LOAD") {
+                        CallRingDurationStore.getForNumber(appCtx, number)
+                    }
+                }
                 "getCallNotesForNumber" -> {
                     val number = call.argument<String>("number") ?: ""
                     val appCtx = applicationContext
@@ -1232,7 +1245,7 @@ class MainActivity : FlutterActivity() {
                     accounts[effectiveSimIndex]
                 )
             }
-            Log.d(TAG, "Placing call to $number with SIM $effectiveSimIndex")
+            Log.d(TAG, "Placing call with SIM $effectiveSimIndex")
             saveLastDialedNumber(number)
             tm.placeCall(uri, extras)
         } catch (e: SecurityException) {
@@ -1311,7 +1324,7 @@ class MainActivity : FlutterActivity() {
                     )
                 }
             }
-            Log.d(TAG, "Placing video call to $number (sim=$resolvedSim)")
+            Log.d(TAG, "Placing video call (sim=$resolvedSim)")
             saveLastDialedNumber(number)
             tm.placeCall(uri, extras)
             channelResult?.success(true)

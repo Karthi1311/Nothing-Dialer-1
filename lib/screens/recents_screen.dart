@@ -6,9 +6,9 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
-import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../services/blocking_manager.dart';
+import '../services/call_ring_duration_service.dart';
 import '../services/recording_library_service.dart';
 import '../services/contacts_cache.dart';
 import '../services/contacts_compute.dart';
@@ -30,6 +30,7 @@ import '../main.dart' as main_app;
 import '../extensions/dialer_text_style.dart';
 import '../services/app_font_config.dart';
 import '../services/sim_icon_colors.dart';
+import '../services/time_format_prefs.dart';
 import '../widgets/dialer_font_scope.dart';
 import '../widgets/contact_avatar.dart';
 import '../widgets/sim_badge.dart';
@@ -103,6 +104,8 @@ class _RecentsScreenState extends State<RecentsScreen>
       DialerFontScope(surface: DialerFontSurface.recents, child: child);
 
   List<CallLogEntry> _entries = [];
+  Map<String, int> _ringDurationsByKey = const {};
+  bool? _lastSystemUse24Hour;
   List<Object> _flatItems = [];
   bool _loading = true;
   bool _permissionDenied = false;
@@ -154,6 +157,23 @@ class _RecentsScreenState extends State<RecentsScreen>
     main_app.recentsShowContactPhotosNotifier.addListener(
       _onContactPhotoModeChanged,
     );
+    main_app.timeFormatModeNotifier.addListener(_onTimeFormatChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final systemUse24 = MediaQuery.alwaysUse24HourFormatOf(context);
+    if (_lastSystemUse24Hour != null && _lastSystemUse24Hour != systemUse24) {
+      if (main_app.timeFormatModeNotifier.value == kTimeFormatSystem) {
+        unawaited(_scheduleRebuild());
+      }
+    }
+    _lastSystemUse24Hour = systemUse24;
+  }
+
+  void _onTimeFormatChanged() {
+    if (mounted) unawaited(_scheduleRebuild());
   }
 
   void _onRecentsSearchContactsPrefChanged() {
@@ -237,6 +257,7 @@ class _RecentsScreenState extends State<RecentsScreen>
     main_app.recentsShowContactPhotosNotifier.removeListener(
       _onContactPhotoModeChanged,
     );
+    main_app.timeFormatModeNotifier.removeListener(_onTimeFormatChanged);
     main_app.recentsSearchActiveNotifier.value = false;
     _listScrollController.dispose();
     _searchController.dispose();
@@ -333,15 +354,30 @@ class _RecentsScreenState extends State<RecentsScreen>
       final List<CallLogEntry> list;
       if (preloadedSorted != null) {
         list = preloadedSorted;
+        final ringFuture = CallRingDurationService.getAll();
         await BlockingManager.refreshBlockedNumbers();
+        final ringEntries = await ringFuture;
+        if (!mounted || loadSerial != _callLogLoadSerial) return;
+        _ringDurationsByKey =
+            CallRingDurationService.matchRingDurationsToEntries(
+              list,
+              ringEntries,
+            );
       } else {
         final entriesFuture = NativeCallLog.query();
+        final ringFuture = CallRingDurationService.getAll();
         final blockedFuture = BlockingManager.refreshBlockedNumbers();
         final entries = await entriesFuture;
+        final ringEntries = await ringFuture;
         await blockedFuture;
         if (!mounted || loadSerial != _callLogLoadSerial) return;
         list = entries.toList()
           ..sort((a, b) => (b.timestamp ?? 0).compareTo(a.timestamp ?? 0));
+        _ringDurationsByKey =
+            CallRingDurationService.matchRingDurationsToEntries(
+              list,
+              ringEntries,
+            );
       }
 
       if (!mounted || loadSerial != _callLogLoadSerial) return;
@@ -388,6 +424,10 @@ class _RecentsScreenState extends State<RecentsScreen>
       frequentPeriodLabel: frequentPeriodLabel(
         l10n,
         main_app.frequentContactsPeriodNotifier.value,
+      ),
+      use24Hour: resolveUse24HourFormat(
+        mode: main_app.timeFormatModeNotifier.value,
+        systemUse24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
       ),
     );
   }
@@ -794,6 +834,7 @@ class _RecentsScreenState extends State<RecentsScreen>
       return _CallTile(
         group: item,
         isBlocked: BlockingManager.isBlocked(item.number),
+        ringDurationsByKey: _ringDurationsByKey,
         typeColor: _callTypeColor(item.callType),
         typeIcon: _callTypeIcon(item.callType),
         onCallTap: () => _call(item.number),
@@ -1812,6 +1853,7 @@ class _RecentsScreenState extends State<RecentsScreen>
 class _CallTile extends StatefulWidget {
   final _GroupedCall group;
   final bool isBlocked;
+  final Map<String, int> ringDurationsByKey;
   final Color typeColor;
   final IconData typeIcon;
   final VoidCallback onCallTap;
@@ -1822,6 +1864,7 @@ class _CallTile extends StatefulWidget {
   const _CallTile({
     required this.group,
     this.isBlocked = false,
+    this.ringDurationsByKey = const {},
     required this.typeColor,
     required this.typeIcon,
     required this.onCallTap,
@@ -1891,9 +1934,13 @@ class _CallTileState extends State<_CallTile>
   ) {
     final cs = Theme.of(context).colorScheme;
     final locale = Localizations.localeOf(context).toString();
+    final use24Hour = resolveUse24HourFormat(
+      mode: main_app.timeFormatModeNotifier.value,
+      systemUse24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
     final dt = DateTime.fromMillisecondsSinceEpoch(entry.timestamp ?? 0);
     final clockTime = (entry.timestamp ?? 0) > 0
-        ? DateFormat.jm(locale).format(dt)
+        ? buildClockFormat(locale, use24Hour: use24Hour).format(dt)
         : '';
     final typeText = callTypeLabel(l10n, entry.callType);
     final outcome = callOutcomeDetailLabel(
@@ -1901,11 +1948,15 @@ class _CallTileState extends State<_CallTile>
       entry,
       (sec) => RecordingLibraryService.formatDurationLabel(l10n, sec),
     );
+    final ringLabel = CallRingDurationService.formatRingDuration(
+      widget.ringDurationsByKey[CallRingDurationService.entryKey(entry)],
+    );
     final simName = entry.simDisplayName?.trim() ?? '';
     final parts = <String>[
       if (typeText.isNotEmpty) typeText,
       if (clockTime.isNotEmpty) '$clockTime ($relativeTime)' else relativeTime,
       if (outcome.isNotEmpty && outcome != typeText) outcome,
+      if (ringLabel != null) ringLabel,
       if (simName.isNotEmpty) simName,
     ];
     final entryColor = callTypeVisualColor(
@@ -2077,7 +2128,19 @@ class _CallTileState extends State<_CallTile>
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  '• ${group.relativeTime}',
+                                  () {
+                                    final ringLabel = group.entries.isNotEmpty
+                                        ? CallRingDurationService.formatRingDuration(
+                                            widget.ringDurationsByKey[
+                                                CallRingDurationService.entryKey(
+                                                  group.entries.first,
+                                                )],
+                                          )
+                                        : null;
+                                    return ringLabel != null
+                                        ? '• ${group.relativeTime} • $ringLabel'
+                                        : '• ${group.relativeTime}';
+                                  }(),
                                   style: context.dialerTextStyle(
                                     DialerFontRole.secondary,
                                     TextStyle(

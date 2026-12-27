@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
-import 'package:intl/intl.dart';
 import 'package:nothing_dialer/l10n/app_localizations.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -13,6 +12,7 @@ import '../services/contact_photo_style.dart';
 import '../services/contacts_cache.dart';
 import '../services/dialer_contacts_loader.dart';
 import '../services/recording_library_service.dart';
+import '../services/time_format_prefs.dart';
 import '../widgets/contact_avatar.dart';
 import '../widgets/dialer_font_scope.dart';
 import '../widgets/inline_call_player.dart';
@@ -328,7 +328,11 @@ class _SavedRecordingsScreenState extends State<SavedRecordingsScreen>
     CallRecordingItem rec,
   ) {
     final dt = DateTime.fromMillisecondsSinceEpoch(rec.timestampMs);
-    final timeStr = DateFormat.jm(locale).format(dt);
+    final use24Hour = resolveUse24HourFormat(
+      mode: main_app.timeFormatModeNotifier.value,
+      systemUse24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    final timeStr = buildClockFormat(locale, use24Hour: use24Hour).format(dt);
     final parts = <String>[];
     if (rec.durationMs > 0) {
       final sec = (rec.durationMs / 1000).round().clamp(1, 86400);

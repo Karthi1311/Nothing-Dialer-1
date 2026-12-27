@@ -13,6 +13,7 @@ import '../main.dart' as main_app;
 import '../services/launcher_icon_manager.dart';
 import 'icon_picker_screen.dart';
 import '../services/theme_colors.dart';
+import '../services/time_format_prefs.dart';
 import '../services/sim_icon_colors.dart';
 import 'package:nothing_dialer/l10n/app_localizations.dart';
 import 'font_settings_sheet.dart';
@@ -1980,6 +1981,15 @@ class _SettingsScreenState extends State<SettingsScreen>
       l10n.language,
       languageSubtitle,
     ]);
+    final showTimeFormat = _showSettingsItem(l10n.general, [
+      'Time format',
+      'AM/PM',
+      '12-hour',
+      '24-hour',
+      'Railway time',
+      timeFormatModeLabel(main_app.timeFormatModeNotifier.value),
+    ]);
+    final showGeneral = showLanguage || showTimeFormat;
     final showFont = _showSettingsItem(l10n.appearanceSection, [
       l10n.font,
       fontSubtitle,
@@ -2401,7 +2411,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     ]);
 
     final hasResults =
-        showLanguage ||
+        showGeneral ||
         showAppearance ||
         showInCall ||
         showSimAndCalls ||
@@ -2508,23 +2518,38 @@ class _SettingsScreenState extends State<SettingsScreen>
                       )
                     : ListView(
                         children: [
-                          if (showLanguage) ...[
+                          if (showGeneral) ...[
                             _SectionHeader(title: l10n.general),
-                            ListenableBuilder(
-                              listenable: main_app.localeNotifier,
-                              builder: (context, _) {
-                                final pref = main_app.localeNotifier.value;
-                                final subtitle = pref == kAppLocaleSystem
-                                    ? l10n.languageDeviceDefault
-                                    : nativeLanguageName(pref);
-                                return _SettingsTile(
-                                  icon: Icons.language_rounded,
-                                  title: l10n.language,
-                                  subtitle: subtitle,
-                                  onTap: () => showLanguagePickerSheet(context),
-                                );
-                              },
-                            ),
+                            if (showLanguage)
+                              ListenableBuilder(
+                                listenable: main_app.localeNotifier,
+                                builder: (context, _) {
+                                  final pref = main_app.localeNotifier.value;
+                                  final subtitle = pref == kAppLocaleSystem
+                                      ? l10n.languageDeviceDefault
+                                      : nativeLanguageName(pref);
+                                  return _SettingsTile(
+                                    icon: Icons.language_rounded,
+                                    title: l10n.language,
+                                    subtitle: subtitle,
+                                    onTap: () => showLanguagePickerSheet(context),
+                                  );
+                                },
+                              ),
+                            if (showTimeFormat)
+                              ListenableBuilder(
+                                listenable: main_app.timeFormatModeNotifier,
+                                builder: (context, _) {
+                                  final mode =
+                                      main_app.timeFormatModeNotifier.value;
+                                  return _SettingsTile(
+                                    icon: Icons.schedule_rounded,
+                                    title: 'Time format',
+                                    subtitle: timeFormatModeLabel(mode),
+                                    onTap: _showTimeFormatPicker,
+                                  );
+                                },
+                              ),
                           ],
                           if (showAppearance) ...[
                             _SectionHeader(title: l10n.appearanceSection),
@@ -4299,6 +4324,99 @@ class _SettingsScreenState extends State<SettingsScreen>
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(l10n.resetCustomizationDone)));
+  }
+
+  void _showTimeFormatPicker() {
+    final current = main_app.timeFormatModeNotifier.value;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Theme.of(sheetContext).colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Theme.of(sheetContext)
+                          .colorScheme
+                          .onSurfaceVariant
+                          .withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                  child: Text(
+                    'Time format',
+                    style: sheetContext.dialerTextStyle(
+                      DialerFontRole.pageTitle,
+                      TextStyle(
+                        color: Theme.of(sheetContext).colorScheme.onSurface,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ),
+                ),
+                SettingsPickerOption(
+                  icon: Icons.settings_suggest_rounded,
+                  label: 'System default',
+                  subtitle: 'Follow Android clock setting',
+                  selected: current == kTimeFormatSystem,
+                  onTap: () async {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setString(
+                      kTimeFormatPrefKey,
+                      kTimeFormatSystem,
+                    );
+                    main_app.timeFormatModeNotifier.value = kTimeFormatSystem;
+                    if (sheetContext.mounted) Navigator.pop(sheetContext);
+                  },
+                ),
+                SettingsPickerOption(
+                  icon: Icons.schedule_rounded,
+                  label: '12-hour (AM/PM)',
+                  subtitle: 'Example: 6:15 PM',
+                  selected: current == kTimeFormat12h,
+                  onTap: () async {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setString(kTimeFormatPrefKey, kTimeFormat12h);
+                    main_app.timeFormatModeNotifier.value = kTimeFormat12h;
+                    if (sheetContext.mounted) Navigator.pop(sheetContext);
+                  },
+                ),
+                SettingsPickerOption(
+                  icon: Icons.access_time_filled_rounded,
+                  label: '24-hour',
+                  subtitle: 'Example: 18:15',
+                  selected: current == kTimeFormat24h,
+                  onTap: () async {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setString(kTimeFormatPrefKey, kTimeFormat24h);
+                    main_app.timeFormatModeNotifier.value = kTimeFormat24h;
+                    if (sheetContext.mounted) Navigator.pop(sheetContext);
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _showContactsAndRecentsInfoDialog() {

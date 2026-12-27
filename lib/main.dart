@@ -24,6 +24,7 @@ import 'services/favourites_manager.dart';
 import 'services/noto_font_pack.dart';
 import 'services/sim_icon_colors.dart';
 import 'services/theme_colors.dart';
+import 'services/time_format_prefs.dart';
 
 const String _glyphChannel = 'nothing_dialer/glyph';
 const String _controlChannel = 'nothing_dialer/control';
@@ -140,6 +141,11 @@ final ValueNotifier<int> torchOngoingIntervalNotifier = ValueNotifier(500);
 
 /// `system` or BCP-47 tag (e.g. `hi`, `pt_BR`).
 final ValueNotifier<String> localeNotifier = ValueNotifier(kAppLocaleSystem);
+
+/// Clock time format override (`system`, `12h`, or `24h`).
+final ValueNotifier<String> timeFormatModeNotifier = ValueNotifier(
+  kTimeFormatSystem,
+);
 
 final ValueNotifier<AppFontConfig> fontConfigNotifier =
     ValueNotifier<AppFontConfig>(AppFontConfig.defaults);
@@ -303,6 +309,13 @@ Future<void> loadAppSettingsFromPrefs() async {
     await prefs.setString(kAppLocalePrefKey, normalized);
   }
   localeNotifier.value = normalized;
+
+  final storedTimeFmt = prefs.getString(kTimeFormatPrefKey);
+  final normalizedTimeFmt = normalizeTimeFormatPref(storedTimeFmt);
+  if (storedTimeFmt != null && normalizedTimeFmt != storedTimeFmt) {
+    await prefs.setString(kTimeFormatPrefKey, normalizedTimeFmt);
+  }
+  timeFormatModeNotifier.value = normalizedTimeFmt;
 
   fontConfigNotifier.value = AppFontConfig.fromPrefString(
     prefs.getString(kFontConfigPrefKey),

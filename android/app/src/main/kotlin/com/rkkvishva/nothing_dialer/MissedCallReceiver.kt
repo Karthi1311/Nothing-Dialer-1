@@ -63,7 +63,7 @@ class MissedCallReceiver : BroadcastReceiver() {
                 }
 
                 if (!MissedCallDedupe.shouldShow(number)) {
-                    Log.d(TAG, "Deduped missed notification for $number")
+                    Log.d(TAG, "Deduped missed notification")
                     return@execute
                 }
 
@@ -90,7 +90,7 @@ class MissedCallReceiver : BroadcastReceiver() {
                 )
                 Log.d(
                     TAG,
-                    "Posted missed call notification for $number (count=$displayCount, multiCaller=$isMultiCaller, voicemail=$isDirectToVoicemail)",
+                    "Posted missed call notification (count=$displayCount, multiCaller=$isMultiCaller, voicemail=$isDirectToVoicemail)",
                 )
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to post missed call notification: ${e.message}")

@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
-import 'package:intl/intl.dart';
 import 'package:nothing_dialer/l10n/app_localizations.dart';
 
 import '../extensions/dialer_text_style.dart';
+import '../main.dart' as main_app;
 import '../services/app_font_config.dart';
 import '../services/call_notes_service.dart';
 import '../services/contact_by_phone.dart';
 import '../services/contacts_cache.dart';
 import '../services/dialer_contacts_loader.dart';
+import '../services/time_format_prefs.dart';
 import '../widgets/dialer_font_scope.dart';
 import 'call_history_screen.dart';
 
@@ -319,10 +320,17 @@ class _CallNotesScreenState extends State<CallNotesScreen>
                         final ts = item.entry.timestampMs > 0
                             ? item.entry.timestampMs
                             : item.entry.updatedAtMs;
+                        final use24Hour = resolveUse24HourFormat(
+                          mode: main_app.timeFormatModeNotifier.value,
+                          systemUse24Hour: MediaQuery.alwaysUse24HourFormatOf(
+                            context,
+                          ),
+                        );
                         final whenLabel = ts > 0
-                            ? DateFormat.yMMMd(locale)
-                                .add_jm()
-                                .format(DateTime.fromMillisecondsSinceEpoch(ts))
+                            ? buildDateTimeFormat(
+                                locale,
+                                use24Hour: use24Hour,
+                              ).format(DateTime.fromMillisecondsSinceEpoch(ts))
                             : '';
                         final showNumberSub = item.displayName != item.entry.number;
                         return Material(
