@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../services/blocking_manager.dart';
+import '../services/call_notes_service.dart';
+import '../services/call_reminder_service.dart';
 import '../services/call_ring_duration_service.dart';
 import '../services/recording_library_service.dart';
 import '../services/contacts_cache.dart';
@@ -33,6 +35,8 @@ import '../services/sim_icon_colors.dart';
 import '../services/time_format_prefs.dart';
 import '../widgets/dialer_font_scope.dart';
 import '../widgets/contact_avatar.dart';
+import '../widgets/concept_d_sheets.dart';
+import '../widgets/concept_d_widgets.dart';
 import '../widgets/sim_badge.dart';
 
 // ─── Grouped call model ──────────────────────────────────────────────────────
@@ -105,6 +109,9 @@ class _RecentsScreenState extends State<RecentsScreen>
 
   List<CallLogEntry> _entries = [];
   Map<String, int> _ringDurationsByKey = const {};
+  Map<String, CallNoteEntry> _notesByNumKey = const {};
+  Map<String, CallReminderItem> _remindersByNumKey = const {};
+  String? _extraFilter; // null | 'notes' | 'reminders'
   bool? _lastSystemUse24Hour;
   List<Object> _flatItems = [];
   bool _loading = true;
@@ -216,7 +223,41 @@ class _RecentsScreenState extends State<RecentsScreen>
   }
 
   void _onRecentsFilterOrFavouritesChanged() {
-    if (mounted) unawaited(_scheduleRebuild());
+    if (!mounted) return;
+    _extraFilter = null;
+    unawaited(_scheduleRebuild());
+  }
+
+  Future<void> _refreshNotesAndReminders() async {
+    final notesFuture = CallNotesService.getAll();
+    final remindersFuture = CallReminderService.listAll();
+    final notes = await notesFuture;
+    final reminders = await remindersFuture;
+    final notesMap = <String, CallNoteEntry>{};
+    for (final n in notes) {
+      final key = CallRingDurationService.normalizeNumberKey(n.number);
+      if (key.isEmpty) continue;
+      final existing = notesMap[key];
+      if (existing == null || n.updatedAtMs > existing.updatedAtMs) {
+        notesMap[key] = n;
+      }
+    }
+    final remMap = <String, CallReminderItem>{};
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    for (final r in reminders) {
+      if (r.triggerAtMs < nowMs - 60000) continue;
+      final key = CallRingDurationService.normalizeNumberKey(r.number);
+      if (key.isEmpty) continue;
+      final existing = remMap[key];
+      if (existing == null || r.triggerAtMs < existing.triggerAtMs) {
+        remMap[key] = r;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _notesByNumKey = notesMap;
+      _remindersByNumKey = remMap;
+    });
   }
 
   void _onFrequentSettingsChanged() {
@@ -355,8 +396,10 @@ class _RecentsScreenState extends State<RecentsScreen>
       if (preloadedSorted != null) {
         list = preloadedSorted;
         final ringFuture = CallRingDurationService.getAll();
+        final metaFuture = _refreshNotesAndReminders();
         await BlockingManager.refreshBlockedNumbers();
         final ringEntries = await ringFuture;
+        await metaFuture;
         if (!mounted || loadSerial != _callLogLoadSerial) return;
         _ringDurationsByKey =
             CallRingDurationService.matchRingDurationsToEntries(
@@ -366,9 +409,11 @@ class _RecentsScreenState extends State<RecentsScreen>
       } else {
         final entriesFuture = NativeCallLog.query();
         final ringFuture = CallRingDurationService.getAll();
+        final metaFuture = _refreshNotesAndReminders();
         final blockedFuture = BlockingManager.refreshBlockedNumbers();
         final entries = await entriesFuture;
         final ringEntries = await ringFuture;
+        await metaFuture;
         await blockedFuture;
         if (!mounted || loadSerial != _callLogLoadSerial) return;
         list = entries.toList()
@@ -814,27 +859,17 @@ class _RecentsScreenState extends State<RecentsScreen>
       );
     }
     if (item is String) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-        child: Text(
-          item,
-          style: context.dialerTextStyle(
-            DialerFontRole.sectionHeader,
-            TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              letterSpacing: 0.6,
-            ),
-          ),
-        ),
-      );
+      return ConceptDSectionHeader(label: item);
     }
     if (item is _GroupedCall) {
+      final numKey = CallRingDurationService.normalizeNumberKey(item.number);
       return _CallTile(
         group: item,
         isBlocked: BlockingManager.isBlocked(item.number),
         ringDurationsByKey: _ringDurationsByKey,
+        note: _notesByNumKey[numKey],
+        reminder: _remindersByNumKey[numKey],
+        onMetaChanged: () => unawaited(_refreshNotesAndReminders()),
         typeColor: _callTypeColor(item.callType),
         typeIcon: _callTypeIcon(item.callType),
         onCallTap: () => _call(item.number),
@@ -1339,14 +1374,14 @@ class _RecentsScreenState extends State<RecentsScreen>
 
                     if (matchedContact != null) {
                       debugPrint(
-                        'RecentsScreen: Blocking all numbers for contact ${matchedContact.displayName}',
+                        'RecentsScreen: Blocking all numbers for matched contact (${matchedContact.phones.length})',
                       );
                       for (var phone in matchedContact.phones) {
                         await BlockingManager.blockNumber(phone.number);
                       }
                     } else {
                       debugPrint(
-                        'RecentsScreen: No contact match, blocking number ${group.number}',
+                        'RecentsScreen: No contact match, blocking single number',
                       );
                       await BlockingManager.blockNumber(group.number);
                     }
@@ -1442,14 +1477,14 @@ class _RecentsScreenState extends State<RecentsScreen>
 
       if (matchedContact != null) {
         debugPrint(
-          'RecentsScreen: Unblocking all numbers for contact ${matchedContact.displayName}',
+          'RecentsScreen: Unblocking all numbers for matched contact (${matchedContact.phones.length})',
         );
         for (var phone in matchedContact.phones) {
           await BlockingManager.unblockNumber(phone.number);
         }
       } else {
         debugPrint(
-          'RecentsScreen: No contact match, unblocking number $number',
+          'RecentsScreen: No contact match, unblocking single number',
         );
         await BlockingManager.unblockNumber(number);
       }
@@ -1653,109 +1688,171 @@ class _RecentsScreenState extends State<RecentsScreen>
       );
     }
 
+    final c = ConceptDColors.of(context);
     return _fontScoped(
       Column(
         children: [
-          // Search bar
+          // Pill search bar (Concept D)
           Padding(
-            padding: const EdgeInsets.fromLTRB(0, 8, 0, 4),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (v) {
-                _searchDebounce?.cancel();
-                setState(() {
-                  _searchQuery = v;
-                  main_app.recentsSearchActiveNotifier.value = v.isNotEmpty;
-                  if (v.isEmpty) _contactSearchHits = [];
-                });
-                if (v.isEmpty) {
-                  _contactSearchGeneration++;
-                  unawaited(_scheduleRebuild());
-                  _scheduleResetScrollToTop();
-                } else {
-                  _searchDebounce = Timer(
-                    const Duration(milliseconds: 120),
-                    () {
-                      if (!mounted) return;
-                      unawaited(_scheduleRebuild());
-                      unawaited(_scheduleContactSearch());
-                    },
-                  );
-                }
-              },
-              style: context.dialerTextStyle(
-                DialerFontRole.primary,
-                TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontSize: 16,
-                ),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+            child: Container(
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: c.borderSubtle, width: 1),
               ),
-              decoration: InputDecoration(
-                hintText: l10n.searchRecentCalls,
-                hintStyle: context.dialerTextStyle(
-                  DialerFontRole.secondary,
-                  TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 16,
+              child: TextField(
+                controller: _searchController,
+                onChanged: (v) {
+                  _searchDebounce?.cancel();
+                  setState(() {
+                    _searchQuery = v;
+                    main_app.recentsSearchActiveNotifier.value = v.isNotEmpty;
+                    if (v.isEmpty) _contactSearchHits = [];
+                  });
+                  if (v.isEmpty) {
+                    _contactSearchGeneration++;
+                    unawaited(_scheduleRebuild());
+                    _scheduleResetScrollToTop();
+                  } else {
+                    _searchDebounce = Timer(
+                      const Duration(milliseconds: 120),
+                      () {
+                        if (!mounted) return;
+                        unawaited(_scheduleRebuild());
+                        unawaited(_scheduleContactSearch());
+                      },
+                    );
+                  }
+                },
+                style: context.dialerTextStyle(
+                  DialerFontRole.primary,
+                  TextStyle(color: c.textPrimary, fontSize: 14.5),
+                ),
+                decoration: InputDecoration(
+                  hintText: l10n.searchRecentCalls,
+                  hintStyle: context.dialerTextStyle(
+                    DialerFontRole.secondary,
+                    TextStyle(color: c.textMuted, fontSize: 14.5),
                   ),
-                ),
-                prefixIcon: Icon(
-                  Icons.search,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: Icon(
-                          Icons.close,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          size: 20,
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    color: c.textSecondary,
+                    size: 20,
+                  ),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: Icon(
+                            Icons.close_rounded,
+                            color: c.textSecondary,
+                            size: 18,
+                          ),
+                          onPressed: () {
+                            _searchDebounce?.cancel();
+                            setState(() {
+                              _searchController.clear();
+                              _searchQuery = '';
+                              _contactSearchHits = [];
+                              main_app.recentsSearchActiveNotifier.value = false;
+                            });
+                            _contactSearchGeneration++;
+                            unawaited(_scheduleRebuild());
+                            _scheduleResetScrollToTop();
+                          },
+                        )
+                      : IconButton(
+                          icon: Icon(
+                            Icons.mic_none_rounded,
+                            color: c.textSecondary,
+                            size: 20,
+                          ),
+                          tooltip: l10n.voiceSearch,
+                          onPressed: () async {
+                            final spoken = await VoiceSearch.listenWithFeedback(
+                              context,
+                            );
+                            if (spoken == null || !mounted) return;
+                            setState(() {
+                              _searchController.text = spoken;
+                              _searchController.selection =
+                                  TextSelection.fromPosition(
+                                    TextPosition(offset: spoken.length),
+                                  );
+                              _searchQuery = spoken;
+                              main_app.recentsSearchActiveNotifier.value = true;
+                            });
+                            unawaited(_scheduleRebuild());
+                            unawaited(_scheduleContactSearch());
+                          },
                         ),
-                        onPressed: () {
-                          _searchDebounce?.cancel();
-                          setState(() {
-                            _searchController.clear();
-                            _searchQuery = '';
-                            _contactSearchHits = [];
-                            main_app.recentsSearchActiveNotifier.value = false;
-                          });
-                          _contactSearchGeneration++;
-                          unawaited(_scheduleRebuild());
-                          _scheduleResetScrollToTop();
-                        },
-                      )
-                    : IconButton(
-                        icon: Icon(
-                          Icons.mic_none,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          size: 22,
-                        ),
-                        tooltip: l10n.voiceSearch,
-                        onPressed: () async {
-                          final spoken = await VoiceSearch.listenWithFeedback(
-                            context,
-                          );
-                          if (spoken == null || !mounted) return;
-                          setState(() {
-                            _searchController.text = spoken;
-                            _searchController.selection =
-                                TextSelection.fromPosition(
-                                  TextPosition(offset: spoken.length),
-                                );
-                            _searchQuery = spoken;
-                            main_app.recentsSearchActiveNotifier.value = true;
-                          });
-                          unawaited(_scheduleRebuild());
-                          unawaited(_scheduleContactSearch());
-                        },
-                      ),
-                filled: false,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(28),
-                  borderSide: BorderSide.none,
+                  filled: false,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 11),
                 ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
               ),
             ),
+          ),
+
+          // Unified inline Concept D filter pills
+          ValueListenableBuilder<String>(
+            valueListenable: main_app.recentsFilterNotifier,
+            builder: (context, activeFilter, _) {
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(
+                  children: [
+                    ConceptDFilterPill(
+                      label: l10n.filterAll,
+                      selected: _extraFilter == null && activeFilter == 'all',
+                      onTap: () {
+                        setState(() => _extraFilter = null);
+                        if (activeFilter != 'all') {
+                          main_app.recentsFilterNotifier.value = 'all';
+                        }
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    ConceptDFilterPill(
+                      label: l10n.filterMissed,
+                      showRedDot: true,
+                      selected:
+                          _extraFilter == null && activeFilter == 'missed',
+                      onTap: () {
+                        setState(() => _extraFilter = null);
+                        if (activeFilter != 'missed') {
+                          main_app.recentsFilterNotifier.value = 'missed';
+                        }
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    ConceptDFilterPill(
+                      label: 'Notes',
+                      selected: _extraFilter == 'notes',
+                      onTap: () {
+                        setState(() {
+                          _extraFilter = _extraFilter == 'notes'
+                              ? null
+                              : 'notes';
+                        });
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    ConceptDFilterPill(
+                      label: 'Reminders',
+                      selected: _extraFilter == 'reminders',
+                      onTap: () {
+                        setState(() {
+                          _extraFilter = _extraFilter == 'reminders'
+                              ? null
+                              : 'reminders';
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
 
           // Call list
@@ -1773,15 +1870,26 @@ class _RecentsScreenState extends State<RecentsScreen>
                       if (_searchQuery.isNotEmpty) {
                         return _buildSearchResultsList(l10n);
                       }
-                      if (_flatItems.isEmpty) {
+                      final visibleItems = _applyExtraFilter(_flatItems);
+                      if (visibleItems.isEmpty) {
                         return SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           child: SizedBox(
                             height: MediaQuery.sizeOf(context).height * 0.45,
                             child: _EmptyState(
-                              icon: Icons.history,
-                              title: l10n.noRecentCalls,
-                              subtitle: l10n.callHistoryEmpty,
+                              icon: _extraFilter == 'notes'
+                                  ? Icons.edit_note_rounded
+                                  : _extraFilter == 'reminders'
+                                  ? Icons.alarm_outlined
+                                  : Icons.history,
+                              title: _extraFilter == 'notes'
+                                  ? 'No calls with notes'
+                                  : _extraFilter == 'reminders'
+                                  ? 'No calls with reminders'
+                                  : l10n.noRecentCalls,
+                              subtitle: _extraFilter == null
+                                  ? l10n.callHistoryEmpty
+                                  : 'Add one from any call card or Call History.',
                             ),
                           ),
                         );
@@ -1789,10 +1897,10 @@ class _RecentsScreenState extends State<RecentsScreen>
                       return ListView.builder(
                         controller: _listScrollController,
                         scrollCacheExtent: const ScrollCacheExtent.pixels(250),
-                        padding: const EdgeInsets.only(top: 8, bottom: 120),
-                        itemCount: _flatItems.length,
+                        padding: const EdgeInsets.only(top: 4, bottom: 24),
+                        itemCount: visibleItems.length,
                         itemBuilder: (context, idx) =>
-                            _buildFlatItem(context, l10n, _flatItems[idx]),
+                            _buildFlatItem(context, l10n, visibleItems[idx]),
                       );
                     },
                   );
@@ -1803,6 +1911,37 @@ class _RecentsScreenState extends State<RecentsScreen>
         ],
       ),
     );
+  }
+
+  List<Object> _applyExtraFilter(List<Object> items) {
+    if (_extraFilter == null) return items;
+    final out = <Object>[];
+    String? pendingSection;
+    for (final item in items) {
+      if (item is _FavouritesRowMarker ||
+          item is _FrequentHeader ||
+          item is _RecentHistoryHeader) {
+        continue;
+      }
+      if (item is String) {
+        pendingSection = item;
+        continue;
+      }
+      if (item is _GroupedCall) {
+        final key = CallRingDurationService.normalizeNumberKey(item.number);
+        final match = _extraFilter == 'notes'
+            ? _notesByNumKey.containsKey(key)
+            : _remindersByNumKey.containsKey(key);
+        if (match) {
+          if (pendingSection != null) {
+            out.add(pendingSection);
+            pendingSection = null;
+          }
+          out.add(item);
+        }
+      }
+    }
+    return out;
   }
 
   Future<void> _invokeRecentsCall(
@@ -1854,6 +1993,9 @@ class _CallTile extends StatefulWidget {
   final _GroupedCall group;
   final bool isBlocked;
   final Map<String, int> ringDurationsByKey;
+  final CallNoteEntry? note;
+  final CallReminderItem? reminder;
+  final VoidCallback? onMetaChanged;
   final Color typeColor;
   final IconData typeIcon;
   final VoidCallback onCallTap;
@@ -1865,6 +2007,9 @@ class _CallTile extends StatefulWidget {
     required this.group,
     this.isBlocked = false,
     this.ringDurationsByKey = const {},
+    this.note,
+    this.reminder,
+    this.onMetaChanged,
     required this.typeColor,
     required this.typeIcon,
     required this.onCallTap,
@@ -1880,9 +2025,6 @@ class _CallTile extends StatefulWidget {
 class _CallTileState extends State<_CallTile>
     with SingleTickerProviderStateMixin {
   bool _expanded = false;
-
-  /// Frequent-contact tiles only: full call-time list hidden until expanded.
-  bool _frequentTimesExpanded = false;
   late AnimationController _animController;
   late Animation<double> _expandAnimation;
 
@@ -1921,7 +2063,6 @@ class _CallTileState extends State<_CallTile>
         _animController.forward();
       } else {
         _animController.reverse();
-        _frequentTimesExpanded = false;
       }
     });
   }
@@ -1995,6 +2136,7 @@ class _CallTileState extends State<_CallTile>
 
   @override
   Widget build(BuildContext context) {
+    final c = ConceptDColors.of(context);
     final group = widget.group;
     final l10n = AppLocalizations.of(context);
     final matchedContact = findContactByPhone(group.number);
@@ -2004,491 +2146,524 @@ class _CallTileState extends State<_CallTile>
     final isMissed =
         group.callType == CallType.missed ||
         group.callType == CallType.rejected;
+    final dotColor = isMissed
+        ? c.missed
+        : (group.callType == CallType.incoming ||
+              group.callType == CallType.wifiIncoming)
+        ? c.incoming
+        : c.outgoing;
+    final ringLabel = group.entries.isNotEmpty
+        ? CallRingDurationService.formatRingDuration(
+            widget.ringDurationsByKey[CallRingDurationService.entryKey(
+              group.entries.first,
+            )],
+          )
+        : null;
+    final use24Hour = resolveUse24HourFormat(
+      mode: main_app.timeFormatModeNotifier.value,
+      systemUse24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    final reminderLabel = widget.reminder != null
+        ? buildClockFormat(
+            Localizations.localeOf(context).toString(),
+            use24Hour: use24Hour,
+          ).format(
+            DateTime.fromMillisecondsSinceEpoch(widget.reminder!.triggerAtMs),
+          )
+        : null;
+    final typeText = callTypeLabel(l10n, group.callType);
+    final subtitleText = [
+      if (resolvedName.isNotEmpty) group.number else if (typeText.isNotEmpty) typeText,
+      if (ringLabel != null) ringLabel,
+      if (group.simDisplayName != null && group.simDisplayName!.isNotEmpty)
+        group.simDisplayName!,
+    ].join(' · ');
 
     return RepaintBoundary(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onLongPressStart: (details) {
-              widget.onLongPress(details.globalPosition);
-            },
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: _toggleExpand,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: [
-                      // Avatar (slot grows with recents avatar size scale)
-                      widget.isBlocked
-                          ? const SizedBox(
-                              width: 48,
-                              height: 48,
-                              child: Center(
-                                child: Icon(
-                                  Icons.block,
-                                  color: Color(0xFFFF453A),
-                                  size: 24,
-                                ),
-                              ),
-                            )
-                          : ContactAvatarSlot(
-                              baseSize: 48,
-                              surface: ContactAvatarSurface.recents,
-                              child: ContactAvatar(
-                                contactId: matchedContact?.id ?? '',
-                                displayName: displayName,
-                                size: 48,
-                                thumbnail: matchedContact?.thumbnail,
-                                photo: matchedContact?.photo,
-                                fontSizeFactor: 0.4,
-                                surface: ContactAvatarSurface.recents,
-                              ),
-                            ),
-                      const SizedBox(width: 16),
-
-                      // Name + subtitle + SIM label
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    displayName,
-                                    style: context.dialerTextStyle(
-                                      DialerFontRole.primary,
-                                      TextStyle(
-                                        color: isMissed
-                                            ? Color(0xFFFF453A)
-                                            : Theme.of(
-                                                context,
-                                              ).colorScheme.onSurface,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w400,
-                                      ),
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                if (group.count > 1) ...[
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '(${group.count})',
-                                    style: context.dialerTextStyle(
-                                      DialerFontRole.secondary,
-                                      TextStyle(
-                                        color: isMissed
-                                            ? const Color(0xFFFF453A)
-                                            : Theme.of(
-                                                context,
-                                              ).colorScheme.onSurfaceVariant,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Row(
-                              children: [
-                                Icon(
-                                  widget.typeIcon,
-                                  size: 14,
-                                  color: widget.typeColor,
-                                ),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    resolvedName.isNotEmpty
-                                        ? group.number
-                                        : callTypeLabel(l10n, group.callType),
-                                    style: context.dialerTextStyle(
-                                      DialerFontRole.secondary,
-                                      TextStyle(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  () {
-                                    final ringLabel = group.entries.isNotEmpty
-                                        ? CallRingDurationService.formatRingDuration(
-                                            widget.ringDurationsByKey[
-                                                CallRingDurationService.entryKey(
-                                                  group.entries.first,
-                                                )],
-                                          )
-                                        : null;
-                                    return ringLabel != null
-                                        ? '• ${group.relativeTime} • $ringLabel'
-                                        : '• ${group.relativeTime}';
-                                  }(),
-                                  style: context.dialerTextStyle(
-                                    DialerFontRole.secondary,
-                                    TextStyle(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // SIM icon
-                      if (group.simDisplayName != null &&
-                          group.simDisplayName!.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 2),
-                          child: ValueListenableBuilder<SimIconColorsState>(
-                            valueListenable: main_app.simIconColorsNotifier,
-                            builder: (context, simColors, _) {
-                              final scheme = Theme.of(context).colorScheme;
-                              final outline = scheme.onSurfaceVariant;
-                              final badge = simColors.resolve(
-                                displayName: group.simDisplayName,
-                                brightness: Theme.of(context).brightness,
-                                themeOutline: outline,
-                              );
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  SimBadge(
-                                    letter: group.simDisplayName![0],
-                                    style: badge,
-                                  ),
-                                  if (_expanded) ...[
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      group.simDisplayName!,
-                                      style: context.dialerTextStyle(
-                                        DialerFontRole.secondary,
-                                        TextStyle(color: outline, fontSize: 10),
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                      IconButton(
-                        onPressed: widget.onCallTap,
-                        icon: Icon(
-                          Icons.call_outlined,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                        iconSize: 22,
-                        padding: const EdgeInsets.all(12),
-                        constraints: const BoxConstraints(),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // Expanded content
-          if (_expanded || !_animController.isDismissed)
-            SizeTransition(
-              sizeFactor: _expandAnimation,
-              child: Container(
-                margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(16),
-                ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Concept D vertical timeline rail
+              SizedBox(
+                width: 14,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (group.isFrequentContact &&
-                        group.entries.length > 1) ...[
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              l10n.callsInSelectedPeriod(group.count),
-                              style: context.dialerTextStyle(
-                                DialerFontRole.secondary,
-                                TextStyle(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          ),
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.only(left: 8),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            onPressed: () => setState(
-                              () => _frequentTimesExpanded =
-                                  !_frequentTimesExpanded,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  _frequentTimesExpanded
-                                      ? l10n.showLess
-                                      : l10n.showAllTimes,
-                                  style: context.dialerTextStyle(
-                                    DialerFontRole.button,
-                                    TextStyle(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.primary,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  _frequentTimesExpanded
-                                      ? Icons.expand_less
-                                      : Icons.expand_more,
-                                  size: 20,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (!_frequentTimesExpanded) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          l10n.mostRecent(group.entryRelativeTimes.first),
-                          style: context.dialerTextStyle(
-                            DialerFontRole.secondary,
-                            TextStyle(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ] else ...[
-                        const SizedBox(height: 8),
-                        for (int i = 0; i < group.entries.length; i++)
-                          _buildExpandedEntryDetailRow(
-                            context,
-                            group.entries[i],
-                            group.entryRelativeTimes[i],
-                            l10n,
-                          ),
-                      ],
-                    ] else ...[
-                      for (int i = 0; i < group.entries.length; i++)
-                        _buildExpandedEntryDetailRow(
-                          context,
-                          group.entries[i],
-                          group.entryRelativeTimes[i],
-                          l10n,
-                        ),
-                    ],
-                    const SizedBox(height: 12),
-
-                    // Action Buttons (Video call, Message, History)
-                    Material(
-                      color: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide.none,
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          _ActionItem(
-                            icon: Icons.videocam_outlined,
-                            label: l10n.videoCall,
-                            onTap: () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              final snackBg = Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerHighest;
-                              final simIndex = await showSimPicker(context);
-                              if (simIndex == null || !mounted) return;
-                              const channel = MethodChannel(
-                                'nothing_dialer/control',
-                              );
-                              try {
-                                await channel.invokeMethod('placeVideoCall', {
-                                  'number': group.number,
-                                  'simIndex': simIndex,
-                                });
-                              } on PlatformException catch (e) {
-                                if (mounted) {
-                                  messenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        e.message?.isNotEmpty == true
-                                            ? e.message!
-                                            : l10n.couldNotPlaceVideoCall,
-                                      ),
-                                      backgroundColor: snackBg,
-                                    ),
-                                  );
-                                }
-                              } catch (_) {
-                                if (mounted) {
-                                  messenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        l10n.couldNotPlaceVideoCall,
-                                      ),
-                                      backgroundColor: snackBg,
-                                    ),
-                                  );
-                                }
-                              }
-                            },
-                          ),
-                          Divider(
-                            height: 1,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.08),
-                          ),
-                          _ActionItem(
-                            icon: Icons.chat_bubble_outline,
-                            label: l10n.message,
-                            onTap: () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              final snackBg = Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerHighest;
-                              const channel = MethodChannel(
-                                'nothing_dialer/control',
-                              );
-                              try {
-                                await channel.invokeMethod('openSmsApp', {
-                                  'number': group.number,
-                                });
-                              } catch (e) {
-                                if (mounted) {
-                                  messenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(l10n.couldNotOpenMessaging),
-                                      backgroundColor: snackBg,
-                                    ),
-                                  );
-                                }
-                              }
-                            },
-                          ),
-                          Divider(
-                            height: 1,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.08),
-                          ),
-                          _ActionItem(
-                            icon: Icons.history,
-                            label: l10n.history,
-                            onTap: widget.onHistoryTap,
-                          ),
-                          Divider(
-                            height: 1,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.08),
-                          ),
-                          _ActionItem(
-                            icon: resolvedName.isNotEmpty
-                                ? Icons.person_outline
-                                : Icons.person_add_outlined,
-                            label: resolvedName.isNotEmpty
-                                ? l10n.viewContact
-                                : l10n.addToContact,
-                            onTap: () {
-                              if (_expanded) _toggleExpand();
-                              widget.onContactActionTap();
-                            },
-                          ),
-                        ],
+                    const SizedBox(height: 5),
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: dotColor,
+                        shape: BoxShape.circle,
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    Expanded(child: Container(width: 1.5, color: c.borderSubtle)),
                   ],
                 ),
               ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ActionItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _ActionItem({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              color: Theme.of(context).colorScheme.onSurface,
-              size: 20,
-            ),
-            SizedBox(width: 16),
-            Text(
-              label,
-              style: context.dialerTextStyle(
-                DialerFontRole.primary,
-                TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontSize: 15,
+              const SizedBox(width: 10),
+              // Main timeline column
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          group.relativeTime,
+                          style: TextStyle(
+                            color: c.textMuted,
+                            fontSize: 10.5,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        if (group.count > 1) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            '(${group.count})',
+                            style: TextStyle(
+                              color: isMissed ? c.missed : c.textMuted,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
+                        if (reminderLabel != null && !_expanded)
+                          ConceptDReminderBadge(
+                            label: reminderLabel,
+                            onTap: widget.onHistoryTap,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Dismissible(
+                      key: ValueKey(
+                        'swipe_${group.number}_${group.timestamp ?? 0}_${group.callType?.index ?? 0}',
+                      ),
+                      direction: DismissDirection.startToEnd,
+                      confirmDismiss: (_) async {
+                        HapticFeedback.mediumImpact();
+                        widget.onCallTap();
+                        return false;
+                      },
+                      background: Container(
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.only(left: 18),
+                        decoration: BoxDecoration(
+                          color: c.incoming,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: const Icon(
+                          Icons.call_rounded,
+                          color: Colors.black,
+                          size: 20,
+                        ),
+                      ),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onLongPressStart: (details) =>
+                            widget.onLongPress(details.globalPosition),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          decoration: BoxDecoration(
+                            color: _expanded ? c.surface : Colors.transparent,
+                            borderRadius: BorderRadius.circular(20),
+                            border: _expanded
+                                ? Border.all(color: c.borderStrong, width: 1)
+                                : null,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: _toggleExpand,
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: _expanded ? 12 : 4,
+                                    vertical: _expanded ? 12 : 6,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      if (!_expanded) ...[
+                                        widget.isBlocked
+                                            ? SizedBox(
+                                                width: 40,
+                                                height: 40,
+                                                child: Center(
+                                                  child: Icon(
+                                                    Icons.block,
+                                                    color: c.missed,
+                                                    size: 20,
+                                                  ),
+                                                ),
+                                              )
+                                            : ContactAvatarSlot(
+                                                baseSize: 40,
+                                                surface:
+                                                    ContactAvatarSurface.recents,
+                                                child: ContactAvatar(
+                                                  contactId:
+                                                      matchedContact?.id ?? '',
+                                                  displayName: displayName,
+                                                  size: 40,
+                                                  thumbnail:
+                                                      matchedContact?.thumbnail,
+                                                  photo: matchedContact?.photo,
+                                                  fontSizeFactor: 0.38,
+                                                  surface: ContactAvatarSurface
+                                                      .recents,
+                                                ),
+                                              ),
+                                        const SizedBox(width: 12),
+                                      ],
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              displayName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: context.dialerTextStyle(
+                                                DialerFontRole.primary,
+                                                TextStyle(
+                                                  color: isMissed
+                                                      ? c.missed
+                                                      : c.textPrimary,
+                                                  fontSize: _expanded ? 16 : 15,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Row(
+                                              children: [
+                                                Icon(
+                                                  widget.typeIcon,
+                                                  size: 13,
+                                                  color: widget.typeColor,
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Expanded(
+                                                  child: Text(
+                                                    subtitleText,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: context
+                                                        .dialerTextStyle(
+                                                          DialerFontRole
+                                                              .secondary,
+                                                          TextStyle(
+                                                            color: isMissed &&
+                                                                    _expanded
+                                                                ? c.missed
+                                                                : c
+                                                                      .textSecondary,
+                                                            fontSize: 12,
+                                                          ),
+                                                        ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (!_expanded) ...[
+                                        if (group.simDisplayName != null &&
+                                            group.simDisplayName!.isNotEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: 8,
+                                            ),
+                                            child: ValueListenableBuilder<
+                                              SimIconColorsState
+                                            >(
+                                              valueListenable:
+                                                  main_app.simIconColorsNotifier,
+                                              builder: (context, simColors, _) {
+                                                final badge = simColors.resolve(
+                                                  displayName:
+                                                      group.simDisplayName,
+                                                  brightness: Theme.of(
+                                                    context,
+                                                  ).brightness,
+                                                  themeOutline: c.textMuted,
+                                                );
+                                                return SimBadge(
+                                                  letter:
+                                                      group.simDisplayName![0],
+                                                  style: badge,
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                        ConceptDIconCircle(
+                                          icon: Icons.call_outlined,
+                                          size: 34,
+                                          iconSize: 16,
+                                          onTap: widget.onCallTap,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              if (widget.note != null && !_expanded)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    56,
+                                    0,
+                                    4,
+                                    6,
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: ConceptDNoteChip(
+                                      text: widget.note!.text,
+                                      onTap: widget.onHistoryTap,
+                                    ),
+                                  ),
+                                ),
+                              if (_expanded || !_animController.isDismissed)
+                                SizeTransition(
+                                  sizeFactor: _expandAnimation,
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      12,
+                                      0,
+                                      12,
+                                      12,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (widget.note != null) ...[
+                                          ConceptDNoteChip(
+                                            text: widget.note!.text,
+                                            onTap: () async {
+                                              final saved =
+                                                  await showConceptDNoteSheet(
+                                                    context,
+                                                    number: group.number,
+                                                    timestampMs:
+                                                        group.timestamp,
+                                                    callLogId:
+                                                        group.entries.isNotEmpty
+                                                        ? group.entries.first.id
+                                                        : null,
+                                                    existing: widget.note,
+                                                  );
+                                              if (saved) {
+                                                widget.onMetaChanged?.call();
+                                              }
+                                            },
+                                          ),
+                                          const SizedBox(height: 8),
+                                        ],
+                                        if (reminderLabel != null) ...[
+                                          ConceptDReminderBadge(
+                                            label: reminderLabel,
+                                            onTap: widget.onHistoryTap,
+                                          ),
+                                          const SizedBox(height: 8),
+                                        ],
+                                        // 4 unified Concept D Action Pills
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: ConceptDActionPill(
+                                                icon: Icons.call_rounded,
+                                                label: 'Call',
+                                                primary: true,
+                                                onTap: widget.onCallTap,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: ConceptDActionPill(
+                                                icon:
+                                                    Icons.chat_bubble_outline_rounded,
+                                                label: 'SMS',
+                                                onTap: () async {
+                                                  final clean = group.number
+                                                      .trim();
+                                                  if (clean.isEmpty) return;
+                                                  const channel = MethodChannel(
+                                                    'nothing_dialer/control',
+                                                  );
+                                                  try {
+                                                    await channel.invokeMethod(
+                                                      'openSmsApp',
+                                                      {'number': clean},
+                                                    );
+                                                  } catch (_) {}
+                                                },
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: ConceptDActionPill(
+                                                icon: Icons.edit_note_rounded,
+                                                label: 'Note',
+                                                onTap: () async {
+                                                  final saved =
+                                                      await showConceptDNoteSheet(
+                                                        context,
+                                                        number: group.number,
+                                                        timestampMs:
+                                                            group.timestamp,
+                                                        callLogId:
+                                                            group
+                                                                .entries
+                                                                .isNotEmpty
+                                                            ? group
+                                                                  .entries
+                                                                  .first
+                                                                  .id
+                                                            : null,
+                                                        existing: widget.note,
+                                                      );
+                                                  if (saved) {
+                                                    widget.onMetaChanged
+                                                        ?.call();
+                                                  }
+                                                },
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: ConceptDActionPill(
+                                                icon:
+                                                    Icons.notifications_none_rounded,
+                                                label: 'Remind',
+                                                onTap: () async {
+                                                  final created =
+                                                      await showConceptDReminderSheet(
+                                                        context,
+                                                        number: group.number,
+                                                        contactName:
+                                                            resolvedName
+                                                                .isNotEmpty
+                                                            ? resolvedName
+                                                            : null,
+                                                      );
+                                                  if (created != null) {
+                                                    widget.onMetaChanged
+                                                        ?.call();
+                                                  }
+                                                },
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 10),
+                                        // Secondary details & history links
+                                        if (group.entries.length > 1) ...[
+                                          for (
+                                            int i = 0;
+                                            i <
+                                                (group.entries.length > 4
+                                                    ? 4
+                                                    : group.entries.length);
+                                            i++
+                                          )
+                                            _buildExpandedEntryDetailRow(
+                                              context,
+                                              group.entries[i],
+                                              group.entryRelativeTimes[i],
+                                              l10n,
+                                            ),
+                                          const SizedBox(height: 4),
+                                        ],
+                                        Row(
+                                          children: [
+                                            TextButton.icon(
+                                              style: TextButton.styleFrom(
+                                                foregroundColor:
+                                                    c.textSecondary,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 4,
+                                                    ),
+                                                minimumSize: Size.zero,
+                                                tapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
+                                              ),
+                                              onPressed: widget.onHistoryTap,
+                                              icon: const Icon(
+                                                Icons.history_rounded,
+                                                size: 14,
+                                              ),
+                                              label: Text(
+                                                l10n.history,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            TextButton.icon(
+                                              style: TextButton.styleFrom(
+                                                foregroundColor:
+                                                    c.textSecondary,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 4,
+                                                    ),
+                                                minimumSize: Size.zero,
+                                                tapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
+                                              ),
+                                              onPressed: () {
+                                                if (_expanded) _toggleExpand();
+                                                widget.onContactActionTap();
+                                              },
+                                              icon: Icon(
+                                                resolvedName.isNotEmpty
+                                                    ? Icons.person_outline
+                                                    : Icons.person_add_outlined,
+                                                size: 14,
+                                              ),
+                                              label: Text(
+                                                resolvedName.isNotEmpty
+                                                    ? l10n.viewContact
+                                                    : l10n.addToContact,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -15,6 +15,7 @@ import 'package:nothing_dialer/l10n/app_localizations.dart';
 import '../extensions/dialer_text_style.dart';
 import '../services/app_font_config.dart';
 import '../widgets/dialer_font_scope.dart';
+import '../widgets/concept_d_widgets.dart';
 import '../widgets/settings_picker_sheet.dart';
 import '../widgets/ongoing_call_banner.dart';
 
@@ -371,7 +372,7 @@ class _DialerShellState extends State<DialerShell>
         },
         child: Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          extendBody: true,
+          extendBody: false,
           appBar: _buildAppBar(),
           body: Column(
             children: [
@@ -389,12 +390,9 @@ class _DialerShellState extends State<DialerShell>
               ),
             ],
           ),
-          bottomNavigationBar: _buildBottomNav(),
-          floatingActionButtonLocation:
-              FloatingActionButtonLocation.centerDocked,
-          floatingActionButton: MediaQuery.viewInsetsOf(context).bottom > 0
-              ? const SizedBox.shrink()
-              : _buildFAB(),
+          bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+              ? null
+              : _buildBottomNav(),
         ),
       ),
     );
@@ -481,7 +479,6 @@ class _DialerShellState extends State<DialerShell>
   }
 
   Widget _buildFAB() {
-    final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTapDown: (_) => _fabCtrl?.forward(),
       onTapUp: (_) {
@@ -492,24 +489,19 @@ class _DialerShellState extends State<DialerShell>
       child: ScaleTransition(
         scale: _fabScale,
         child: Material(
-          color: scheme.primary,
-          shape: CircleBorder(
-            side: BorderSide(
-              color: scheme.onPrimary.withValues(alpha: 0.2),
-              width: 1.5,
-            ),
-          ),
+          color: ConceptDColors.kNothingRed,
+          shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           elevation: 0,
           surfaceTintColor: Colors.transparent,
           shadowColor: Colors.transparent,
-          child: SizedBox(
-            width: 64,
-            height: 64,
+          child: const SizedBox(
+            width: 56,
+            height: 56,
             child: Icon(
               Icons.dialpad_rounded,
-              color: scheme.onPrimary,
-              size: 26,
+              color: Colors.white,
+              size: 24,
             ),
           ),
         ),
@@ -519,31 +511,48 @@ class _DialerShellState extends State<DialerShell>
 
   Widget _buildBottomNav() {
     final l10n = AppLocalizations.of(context);
-    return BottomAppBar(
-      color: Theme.of(context).colorScheme.surface,
-      shape: const CircularNotchedRectangle(),
-      notchMargin: 10,
-      child: SizedBox(
-        height: 60,
+    final c = ConceptDColors.of(context);
+    return SafeArea(
+      top: false,
+      child: Container(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Row(
           children: [
             Expanded(
-              child: _NavItem(
-                icon: Icons.history,
-                label: l10n.recents,
-                selected: _currentIndex == 0,
-                onTap: () => _onTabTapped(0),
+              child: Container(
+                height: 56,
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: c.borderSubtle, width: 1),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _NavItem(
+                        icon: Icons.history_rounded,
+                        label: l10n.recents,
+                        selected: _currentIndex == 0,
+                        onTap: () => _onTabTapped(0),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: _NavItem(
+                        icon: Icons.people_outline_rounded,
+                        label: l10n.contacts,
+                        selected: _currentIndex == 1,
+                        onTap: () => _onTabTapped(1),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(width: 64), // space for FAB
-            Expanded(
-              child: _NavItem(
-                icon: Icons.contacts_outlined,
-                label: l10n.contacts,
-                selected: _currentIndex == 1,
-                onTap: () => _onTabTapped(1),
-              ),
-            ),
+            const SizedBox(width: 12),
+            _buildFAB(),
           ],
         ),
       ),
@@ -655,38 +664,52 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: 22,
-            color: selected
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(
-                    context,
-                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: context.dialerTextStyle(
-              DialerFontRole.button,
-              TextStyle(
-                fontSize: 11,
-                color: selected
-                    ? Theme.of(context).colorScheme.primary
-                    : Theme.of(
-                        context,
-                      ).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+    final c = ConceptDColors.of(context);
+    return Material(
+      color: selected ? c.surfaceRaised : Colors.transparent,
+      borderRadius: BorderRadius.circular(999),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: selected ? c.textPrimary : c.textMuted,
               ),
-            ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.dialerTextStyle(
+                    DialerFontRole.button,
+                    TextStyle(
+                      fontSize: 13,
+                      color: selected ? c.textPrimary : c.textMuted,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+              if (selected) ...[
+                const SizedBox(width: 6),
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: const BoxDecoration(
+                    color: ConceptDColors.kNothingRed,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
